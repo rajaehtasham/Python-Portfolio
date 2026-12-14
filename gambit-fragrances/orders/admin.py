@@ -10,3 +10,4 @@ class OrderAdmin(admin.ModelAdmin):
     list_display = ['id', 'user', 'full_name', 'city', 'total_price', 'status', 'created_at']
     list_filter = ['status', 'city']
     inlines = [OrderItemInline]
+    
