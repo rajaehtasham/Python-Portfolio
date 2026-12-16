@@ -1,6 +1,9 @@
 import React, { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { Briefcase, Menu, X } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Briefcase, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
+import { getDashboardPathForRole } from "../../context/AuthContext";
 import Button from "../ui/Button";
 
 const NAV_ITEMS = [
@@ -12,17 +15,27 @@ const NAV_ITEMS = [
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, isAuthenticated, logout } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const dashboardPath = user ? getDashboardPathForRole(user.role) : "/login";
+
+  async function handleLogout() {
+    await logout();
+    setMobileOpen(false);
+    showToast("Signed out successfully.", "info");
+    navigate("/");
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-2.5 group">
+        <Link to="/" className="group flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy-800 text-white transition-colors group-hover:bg-navy-700">
             <Briefcase className="h-5 w-5" />
           </span>
-          <div className="leading-tight">
-            <span className="text-lg font-bold tracking-tight text-navy-900">WeJob</span>
-          </div>
+          <span className="text-lg font-bold tracking-tight text-navy-900">WeJob</span>
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
@@ -44,16 +57,33 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link to="/login">
-            <Button variant="ghost" size="sm">
-              Sign In
-            </Button>
-          </Link>
-          <Link to="/register">
-            <Button variant="primary" size="sm">
-              Post a Job
-            </Button>
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link to={dashboardPath}>
+                <Button variant="secondary" size="sm">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Dashboard
+                </Button>
+              </Link>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">
+                <Button variant="ghost" size="sm">
+                  Sign In
+                </Button>
+              </Link>
+              <Link to="/register">
+                <Button variant="primary" size="sm">
+                  Get Started
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -86,16 +116,33 @@ export default function Navbar() {
             ))}
           </div>
           <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
-            <Link to="/login" onClick={() => setMobileOpen(false)}>
-              <Button variant="secondary" className="w-full">
-                Sign In
-              </Button>
-            </Link>
-            <Link to="/register" onClick={() => setMobileOpen(false)}>
-              <Button variant="primary" className="w-full">
-                Create Account
-              </Button>
-            </Link>
+            {isAuthenticated ? (
+              <>
+                <Link to={dashboardPath} onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" className="w-full">
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Button>
+                </Link>
+                <Button variant="ghost" className="w-full" onClick={handleLogout}>
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" className="w-full">
+                    Sign In
+                  </Button>
+                </Link>
+                <Link to="/register" onClick={() => setMobileOpen(false)}>
+                  <Button variant="primary" className="w-full">
+                    Get Started
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

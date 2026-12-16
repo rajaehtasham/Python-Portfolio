@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { CheckCircle2, Lock, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import Card from "../../components/ui/Card";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -96,42 +95,6 @@ export function ContactPage() {
             </Button>
           </form>
         )}
-      </Card>
-    </div>
-  );
-}
-
-export function AuthPhasePreviewPage({ mode = "login" }) {
-  const isRegister = mode === "register";
-  return (
-    <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
-      <Card className="p-8 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-navy-50 text-navy-800">
-          <Lock className="h-6 w-6" />
-        </div>
-        <Badge tone="blue" className="mt-4">
-          Scheduled for Phase 2
-        </Badge>
-        <h1 className="mt-3 text-2xl font-bold text-navy-900">
-          {isRegister ? "Create Your WeJob Account" : "Sign In to WeJob"}
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          The custom Django <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">accounts.User</code>{" "}
-          model is active in the database. Full JWT registration, login, email verification, and
-          role-based dashboards will be implemented next in Phase 2.
-        </p>
-        <div className="mt-6 flex flex-col gap-2.5">
-          <Link to="/jobs">
-            <Button variant="primary" className="w-full">
-              Explore Open Roles
-            </Button>
-          </Link>
-          <Link to="/">
-            <Button variant="secondary" className="w-full">
-              Back to Home
-            </Button>
-          </Link>
-        </div>
       </Card>
     </div>
   );
