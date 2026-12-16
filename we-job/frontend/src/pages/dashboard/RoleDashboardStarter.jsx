@@ -100,8 +100,29 @@ export default function RoleDashboardStarter() {
         <p className="mt-6 text-sm leading-relaxed text-slate-600">{meta.subtitle}</p>
 
         <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-6">
+          {user.role === "job_seeker" && (
+            <>
+              <Link to="/seeker/profile">
+                <Button variant="primary" size="sm">
+                  View My Profile
+                </Button>
+              </Link>
+              <Link to="/seeker/profile/edit">
+                <Button variant="secondary" size="sm">
+                  Edit Profile &amp; Upload CV
+                </Button>
+              </Link>
+            </>
+          )}
+          {user.role === "employer" && (
+            <Link to="/employer/company">
+              <Button variant="primary" size="sm">
+                Manage Company Profile
+              </Button>
+            </Link>
+          )}
           <Link to="/jobs">
-            <Button variant="primary" size="sm">
+            <Button variant="secondary" size="sm">
               Browse Open Jobs
             </Button>
           </Link>

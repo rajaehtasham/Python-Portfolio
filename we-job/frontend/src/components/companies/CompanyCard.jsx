@@ -30,7 +30,12 @@ export default function CompanyCard({ company }) {
             )}
             <div>
               <div className="flex items-center gap-1.5">
-                <h3 className="text-base font-semibold text-navy-900">{company.name}</h3>
+                <Link
+                  to={`/companies/${company.slug}`}
+                  className="text-base font-semibold text-navy-900 hover:text-brand-600"
+                >
+                  {company.name}
+                </Link>
                 {company.is_verified && (
                   <BadgeCheck className="h-4 w-4 text-brand-600" title="Verified Employer" />
                 )}
@@ -54,11 +59,11 @@ export default function CompanyCard({ company }) {
           {company.location}
         </span>
         <Link
-          to={`/jobs?q=${encodeURIComponent(company.name)}`}
+          to={`/companies/${company.slug}`}
           className="inline-flex items-center gap-1 font-semibold text-navy-800 hover:text-brand-600"
         >
           <Building2 className="h-3.5 w-3.5" />
-          View Jobs
+          View Company
         </Link>
       </div>
     </Card>
