@@ -1,8 +1,8 @@
 from django.db.models import Q
 from rest_framework import generics, permissions
 
-from .models import Job
-from .serializers import JobCardSerializer
+from .models import Job, Skill
+from .serializers import JobCardSerializer, SkillSerializer
 
 
 class PublicJobListView(generics.ListAPIView):
@@ -48,3 +48,18 @@ class PublicJobListView(generics.ListAPIView):
             qs = qs.filter(experience_level=experience_level)
 
         return qs
+
+
+class PublicSkillListView(generics.ListAPIView):
+    """Public searchable list of normalized skills for profile/job tagging."""
+
+    permission_classes = (permissions.AllowAny,)
+    serializer_class = SkillSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Skill.objects.all()
+        q = self.request.query_params.get("q", "").strip()
+        if q:
+            qs = qs.filter(name__icontains=q)
+        return qs[:30]
