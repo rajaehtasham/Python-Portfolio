@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Job, JobCategory, Skill
+from .models import Job, JobCategory, SavedJob, Skill
 
 
 @admin.register(JobCategory)
@@ -30,3 +30,8 @@ class JobAdmin(admin.ModelAdmin):
     list_filter = ("status", "employment_type", "workplace_type", "experience_level", "is_featured")
     search_fields = ("title", "company__name", "location")
     filter_horizontal = ("required_skills",)
+
+
+@admin.register(SavedJob)
+class SavedJobAdmin(admin.ModelAdmin):
+    list_display = ("user", "job", "created_at")

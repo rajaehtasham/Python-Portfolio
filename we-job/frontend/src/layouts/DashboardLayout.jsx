@@ -1,33 +1,53 @@
 import React, { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
+  Bookmark,
   Briefcase,
   Building2,
+  Calendar,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
+  PlusCircle,
   Settings,
+  ShieldAlert,
+  Sparkles,
   User,
   UserPen,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
+import NotificationBell from "../components/notifications/NotificationBell";
 
 const MENU_BY_ROLE = {
   job_seeker: [
     { label: "Dashboard", to: "/seeker/dashboard", icon: LayoutDashboard },
+    { label: "Recommended", to: "/seeker/recommended", icon: Sparkles },
+    { label: "My Applications", to: "/seeker/applications", icon: ClipboardList },
+    { label: "Interviews", to: "/seeker/interviews", icon: Calendar },
+    { label: "Messages", to: "/seeker/messages", icon: MessageSquare },
+    { label: "Saved Jobs", to: "/seeker/saved-jobs", icon: Bookmark },
     { label: "My Profile", to: "/seeker/profile", icon: User },
     { label: "Edit Profile & CV", to: "/seeker/profile/edit", icon: UserPen },
     { label: "Account Settings", to: "/seeker/settings", icon: Settings },
   ],
   employer: [
     { label: "Dashboard", to: "/employer/dashboard", icon: LayoutDashboard },
+    { label: "Post a Job", to: "/employer/jobs/new", icon: PlusCircle },
+    { label: "Manage Jobs", to: "/employer/jobs", icon: Briefcase },
+    { label: "Applicants", to: "/employer/applicants", icon: Users },
+    { label: "Interviews", to: "/employer/interviews", icon: Calendar },
+    { label: "Messages", to: "/employer/messages", icon: MessageSquare },
     { label: "Company Profile", to: "/employer/company", icon: Building2 },
     { label: "Account Settings", to: "/employer/settings", icon: Settings },
   ],
   admin: [
     { label: "Admin Console", to: "/admin/dashboard", icon: LayoutDashboard },
+    { label: "Moderation", to: "/admin/moderation", icon: ShieldAlert },
     { label: "Account Settings", to: "/admin/settings", icon: Settings },
   ],
 };
@@ -147,19 +167,24 @@ export default function DashboardLayout({ children }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-            aria-label="Open menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <Link to="/" className="text-base font-bold text-navy-900">
-            WeJob
-          </Link>
-          <div className="w-9" />
+        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-10">
+          <div className="flex items-center gap-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <Link to="/" className="text-base font-bold text-navy-900">
+              WeJob
+            </Link>
+          </div>
+          <div className="hidden text-xs font-medium text-slate-500 lg:block">
+            Workspace · {user?.full_name}
+          </div>
+          <NotificationBell align="right" />
         </header>
 
         <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>

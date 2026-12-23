@@ -73,21 +73,44 @@ npm run dev
 ```
 - Frontend App: `http://localhost:5173`
 
-### 4. Running Backend Tests
+### 4. Running Backend Tests & Coverage
 ```powershell
 cd backend
-.\.venv\Scripts\pytest
+.\.venv\Scripts\pytest --cov=. --cov-report=term-missing
 ```
+
+---
+
+## Docker Compose (Full-Stack PostgreSQL + Redis + Daphne + Nginx)
+
+Run the full production-style stack (PostgreSQL 16, Redis 7, Django/Daphne ASGI, React/Nginx reverse proxy) with one command from `we-job/`:
+
+```bash
+docker compose up --build
+```
+
+- **App & API Gateway:** `http://localhost:8080/`
+- **API Health Check:** `http://localhost:8080/api/health/`
+- **Swagger Docs:** `http://localhost:8080/api/docs/`
+
+---
+
+## CI/CD Pipeline
+
+GitHub Actions workflow in [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and pull request to `main`:
+1. **Backend Checks & Pytest:** Spins up PostgreSQL 16 & Redis 7 services, runs `manage.py check`, `makemigrations --check`, `migrate`, and `pytest --cov`.
+2. **Frontend Vite Build:** Installs Node dependencies and verifies `npm run build`.
+3. **Docker Validation:** Runs `docker compose config -q` and `docker compose build`.
 
 ---
 
 ## Development Progress
 
 - [x] **Phase 1:** Project architecture, custom User model, PostgreSQL/SQLite config, design system, and Landing Page connected to Django API
-- [ ] **Phase 2:** JWT authentication, email verification, password reset, role permissions, Login/Register UI
-- [ ] **Phase 3:** Seeker & Employer/Company profiles, PDF resume & logo uploads
-- [ ] **Phase 4:** Job CRUD, advanced search/filtering, Job Details, Saved Jobs
-- [ ] **Phase 5:** Application workflow, status history, employer applicant review
-- [ ] **Phase 6:** Dashboards, real-time notifications, interviews & messaging
-- [ ] **Phase 7:** Admin moderation, skill-matching recommendations, analytics
-- [ ] **Phase 8:** Full test coverage, Docker Compose, GitHub Actions CI/CD
+- [x] **Phase 2:** JWT authentication, email verification, password reset, role permissions, Login/Register UI
+- [x] **Phase 3:** Seeker & Employer/Company profiles, PDF resume & logo uploads
+- [x] **Phase 4:** Job CRUD, advanced search/filtering, Job Details, Saved Jobs
+- [x] **Phase 5:** Application workflow, status history, employer applicant review
+- [x] **Phase 6:** Dashboards, real-time notifications, interviews & messaging
+- [x] **Phase 7:** Admin moderation, skill-matching recommendations, analytics
+- [x] **Phase 8:** Full test coverage, Docker Compose, GitHub Actions CI/CD

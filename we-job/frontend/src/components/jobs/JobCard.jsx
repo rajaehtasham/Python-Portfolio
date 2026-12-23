@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { ArrowUpRight, BadgeCheck, Banknote, Clock, MapPin } from "lucide-react";
 import Card from "../ui/Card";
 import Badge from "../ui/Badge";
@@ -53,14 +54,22 @@ export default function JobCard({ job, onSelect }) {
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-medium text-slate-600">{company.name}</p>
+                <Link
+                  to={`/companies/${company.slug}`}
+                  className="truncate text-sm font-medium text-slate-600 hover:text-brand-600"
+                >
+                  {company.name}
+                </Link>
                 {company.is_verified && (
                   <BadgeCheck className="h-4 w-4 shrink-0 text-brand-600" title="Verified Company" />
                 )}
               </div>
-              <h3 className="mt-0.5 line-clamp-1 text-base font-semibold text-navy-900">
+              <Link
+                to={`/jobs/${job.slug}`}
+                className="mt-0.5 block line-clamp-1 text-base font-semibold text-navy-900 hover:text-brand-600"
+              >
                 {job.title}
-              </h3>
+              </Link>
             </div>
           </div>
           <Badge tone={WORKPLACE_TONE[job.workplace_type] || "slate"}>
@@ -99,14 +108,25 @@ export default function JobCard({ job, onSelect }) {
           <Badge tone="navy">{job.employment_type_label}</Badge>
           <span className="text-xs font-medium text-slate-500">{job.experience_level_label}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => onSelect?.(job)}
-          className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
-        >
-          View Role
-          <ArrowUpRight className="h-4 w-4" />
-        </button>
+        {onSelect ? (
+          <div className="flex items-center gap-3">
+            <Link
+              to={`/jobs/${job.slug}`}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+            >
+              Details
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+        ) : (
+          <Link
+            to={`/jobs/${job.slug}`}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700"
+          >
+            View Role
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
     </Card>
   );

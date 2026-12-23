@@ -153,3 +153,28 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.title} at {self.company.name}"
+
+
+class SavedJob(models.Model):
+    """Bookmark linking a Job Seeker to a saved Job posting."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_jobs",
+    )
+    job = models.ForeignKey(
+        Job,
+        on_delete=models.CASCADE,
+        related_name="saved_by",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "job"], name="unique_user_saved_job")
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} saved {self.job.title}"

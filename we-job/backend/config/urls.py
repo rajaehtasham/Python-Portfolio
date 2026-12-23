@@ -15,7 +15,12 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/profiles/", include("profiles.urls")),
     path("api/", include("core.urls")),
+    path("api/admin/", include("core.admin_urls")),
     path("api/jobs/", include("jobs.urls")),
+    path("api/saved-jobs/", include("jobs.saved_urls")),
+    path("api/applications/", include("applications.urls")),
+    path("api/notifications/", include("notifications.urls")),
+    path("api/messages/", include("messaging.urls")),
     path("api/companies/", include("companies.urls")),
 ]
 
