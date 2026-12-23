@@ -1,6 +1,8 @@
 # WeJob — Full-Stack Job Marketplace
 
 > **Tagline:** *Find Opportunities. Build Your Future.*
+>
+> **Live Demo:** https://we-job.pages.dev/
 
 WeJob is a full-stack job marketplace connecting job seekers with employers and recruiters worldwide, built with **Django REST Framework**, **PostgreSQL**, **Redis / Django Channels**, and **React + Vite + Tailwind CSS**.
 
