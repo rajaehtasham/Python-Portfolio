@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/ui/Logo';
 import { Avatar } from '@/components/ui/Avatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { ConversationSkeletonList } from '@/components/ui/Skeleton';
 import { NotificationDropdown } from '@/features/notifications/NotificationDropdown';
 import { formatShortRelative } from '@/utils/dateFormat';
 
@@ -25,6 +26,7 @@ const FILTER_TABS = [
 export function Sidebar({
   currentUser,
   conversations,
+  isLoading = false,
   activeConversationId,
   activeFilter,
   searchQuery,
@@ -36,7 +38,7 @@ export function Sidebar({
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   onLogout,
-  isDemoMode = false,
+  wsConnected = true,
 }) {
   const navigate = useNavigate();
 
@@ -51,7 +53,7 @@ export function Sidebar({
     .filter((c) => {
       const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
-      const lastMsg = c.messages?.[c.messages.length - 1]?.content || '';
+      const lastMsg = c.last_message?.content || '';
       return (
         c.name.toLowerCase().includes(q) ||
         lastMsg.toLowerCase().includes(q)
@@ -59,12 +61,14 @@ export function Sidebar({
     })
     .sort((a, b) => {
       if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-      const aTime = a.messages?.[a.messages.length - 1]?.created_at || '';
-      const bTime = b.messages?.[b.messages.length - 1]?.created_at || '';
+      const aTime = a.last_message?.created_at || a.last_message_at || '';
+      const bTime = b.last_message?.created_at || b.last_message_at || '';
       return bTime.localeCompare(aTime);
     });
 
   const archivedCount = conversations.filter((c) => c.is_archived).length;
+  const userLabel =
+    currentUser?.full_display_name || currentUser?.display_name || currentUser?.username || 'User';
 
   return (
     <aside className="w-full md:w-80 lg:w-[340px] shrink-0 h-full bg-white dark:bg-[#101828] border-r border-[#EAECF0] dark:border-[#1D2939] flex flex-col">
@@ -90,17 +94,6 @@ export function Sidebar({
           </button>
         </div>
       </div>
-
-      {isDemoMode && (
-        <div className="mx-3 mt-2.5 px-3 py-1.5 rounded-lg bg-[#4361EE]/10 border border-[#4361EE]/20 flex items-center justify-between">
-          <span className="text-[11px] font-medium text-[#4361EE]">
-            UI Preview Mode (Demo data)
-          </span>
-          <span className="text-[10px] text-[#667085] dark:text-[#98A2B3]">
-            Phase 2
-          </span>
-        </div>
-      )}
 
       {/* Search conversations */}
       <div className="px-3 pt-3 pb-2">
@@ -143,7 +136,9 @@ export function Sidebar({
 
       {/* Conversations list */}
       <div className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
-        {filteredConversations.length === 0 ? (
+        {isLoading ? (
+          <ConversationSkeletonList count={6} />
+        ) : filteredConversations.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <div className="mx-auto w-10 h-10 rounded-xl bg-[#F7F8FC] dark:bg-[#182230] text-[#667085] flex items-center justify-center mb-2.5">
               {activeFilter === 'archived' ? (
@@ -164,7 +159,7 @@ export function Sidebar({
         ) : (
           filteredConversations.map((conv) => {
             const isActive = conv.id === activeConversationId;
-            const lastMsg = conv.messages?.[conv.messages.length - 1];
+            const lastMsg = conv.last_message;
             const isTyping = conv.typing_users?.length > 0;
 
             return (
@@ -180,6 +175,7 @@ export function Sidebar({
               >
                 <div className="relative shrink-0">
                   <Avatar
+                    src={conv.avatar_url}
                     name={conv.name}
                     isOnline={conv.is_online}
                     showStatus={conv.type === 'direct'}
@@ -248,17 +244,22 @@ export function Sidebar({
       <div className="p-3 border-t border-[#EAECF0] dark:border-[#1D2939] flex items-center justify-between gap-2 bg-[#F7F8FC]/60 dark:bg-[#0B1120]/60">
         <div className="flex items-center gap-2.5 min-w-0">
           <Avatar
-            name={currentUser?.display_name || currentUser?.username}
-            isOnline={currentUser?.is_online}
+            src={currentUser?.avatar_url}
+            name={userLabel}
+            isOnline={wsConnected}
             showStatus
             size="sm"
           />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#101828] dark:text-white truncate">
-              {currentUser?.display_name || currentUser?.username}
+              {userLabel}
             </p>
-            <p className="text-[11px] text-[#12B76A] font-medium truncate">
-              Online
+            <p
+              className={`text-[11px] font-medium truncate ${
+                wsConnected ? 'text-[#12B76A]' : 'text-[#667085]'
+              }`}
+            >
+              {wsConnected ? 'Connected' : 'Connecting...'}
             </p>
           </div>
         </div>

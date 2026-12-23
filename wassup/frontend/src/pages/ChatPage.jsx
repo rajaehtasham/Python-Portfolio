@@ -1,35 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sidebar } from '@/features/sidebar/Sidebar';
 import { NewConversationModal } from '@/features/sidebar/NewConversationModal';
 import { ChatArea } from '@/features/chat/ChatArea';
 import { InfoPanel } from '@/features/info-panel/InfoPanel';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { useDemoChatStore } from '@/stores/useDemoChatStore';
+import { useChatStore } from '@/stores/useChatStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { extractApiError } from '@/services/apiClient';
 
 export function ChatPage() {
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
-  const [mobileView, setMobileView] = useState('chat');
+  const [mobileView, setMobileView] = useState('list');
   const navigate = useNavigate();
   const addToast = useToastStore((s) => s.addToast);
   const { user: authUser, logout } = useAuthStore();
 
   const {
-    isDemoMode,
-    currentUser: demoUser,
-    users,
     conversations,
+    messagesByConv,
     activeConversationId,
+    isLoadingConversations,
     activeFilter,
     sidebarSearch,
     chatSearchQuery,
     isChatSearchOpen,
     isInfoPanelOpen,
-    notifications,
     replyingTo,
     editingMessage,
-    setActiveConversation,
+    wsConnected,
+    fetchConversations,
+    selectConversation,
+    startDirectConversation,
+    sendMessage,
+    initWebSocketListeners,
     setActiveFilter,
     setSidebarSearch,
     setChatSearchQuery,
@@ -38,29 +42,30 @@ export function ChatPage() {
     setInfoPanelOpen,
     setReplyingTo,
     setEditingMessage,
-    sendMessage,
-    deleteMessage,
-    toggleReaction,
-    togglePin,
-    toggleMute,
-    toggleArchive,
-    startConversationWithUser,
-    createGroupConversation,
-    markNotificationRead,
-    markAllNotificationsRead,
-  } = useDemoChatStore();
+    reset,
+  } = useChatStore();
 
-  const activeUser = authUser || demoUser;
-  const activeConversation = conversations.find(
-    (c) => c.id === activeConversationId
-  );
+  useEffect(() => {
+    fetchConversations();
+    const cleanup = initWebSocketListeners();
+    return () => cleanup?.();
+  }, [fetchConversations, initWebSocketListeners]);
 
-  const handleSelectConversation = (id) => {
-    setActiveConversation(id);
+  const rawActiveConv = conversations.find((c) => c.id === activeConversationId);
+  const activeConversation = rawActiveConv
+    ? {
+        ...rawActiveConv,
+        messages: messagesByConv[rawActiveConv.id] || [],
+      }
+    : null;
+
+  const handleSelectConversation = async (id) => {
+    await selectConversation(id);
     setMobileView('chat');
   };
 
   const handleLogout = async () => {
+    reset();
     await logout();
     addToast({
       type: 'info',
@@ -78,20 +83,21 @@ export function ChatPage() {
         } h-full shrink-0`}
       >
         <Sidebar
-          currentUser={activeUser}
+          currentUser={authUser}
           conversations={conversations}
+          isLoading={isLoadingConversations}
           activeConversationId={activeConversationId}
           activeFilter={activeFilter}
           searchQuery={sidebarSearch}
-          notifications={notifications}
+          notifications={[]}
           onSelectConversation={handleSelectConversation}
           onFilterChange={setActiveFilter}
           onSearchChange={setSidebarSearch}
           onOpenNewChat={() => setIsNewChatOpen(true)}
-          onMarkNotificationRead={markNotificationRead}
-          onMarkAllNotificationsRead={markAllNotificationsRead}
+          onMarkNotificationRead={() => {}}
+          onMarkAllNotificationsRead={() => {}}
           onLogout={handleLogout}
-          isDemoMode={isDemoMode}
+          wsConnected={wsConnected}
         />
       </div>
 
@@ -102,7 +108,7 @@ export function ChatPage() {
       >
         <ChatArea
           conversation={activeConversation}
-          currentUserId={activeUser?.id || demoUser.id}
+          currentUserId={authUser?.id}
           isSearchOpen={isChatSearchOpen}
           searchQuery={chatSearchQuery}
           isInfoPanelOpen={isInfoPanelOpen}
@@ -112,11 +118,21 @@ export function ChatPage() {
           onToggleSearch={toggleChatSearch}
           onSearchChange={setChatSearchQuery}
           onToggleInfoPanel={toggleInfoPanel}
-          onSendMessage={sendMessage}
+          onSendMessage={async (text) => {
+            try {
+              await sendMessage(text);
+            } catch (err) {
+              addToast({
+                type: 'error',
+                title: 'Message not sent',
+                description: extractApiError(err),
+              });
+            }
+          }}
           onReply={setReplyingTo}
           onEdit={setEditingMessage}
-          onDelete={deleteMessage}
-          onToggleReaction={toggleReaction}
+          onDelete={() => {}}
+          onToggleReaction={() => {}}
           onCancelReplyOrEdit={() => {
             setReplyingTo(null);
             setEditingMessage(null);
@@ -130,18 +146,9 @@ export function ChatPage() {
           <InfoPanel
             conversation={activeConversation}
             onClose={() => setInfoPanelOpen(false)}
-            onTogglePin={(id) => {
-              togglePin(id);
-              addToast({ type: 'success', title: 'Updated pin status' });
-            }}
-            onToggleMute={(id) => {
-              toggleMute(id);
-              addToast({ type: 'success', title: 'Updated mute preference' });
-            }}
-            onToggleArchive={(id) => {
-              toggleArchive(id);
-              addToast({ type: 'info', title: 'Updated archive state' });
-            }}
+            onTogglePin={() => {}}
+            onToggleMute={() => {}}
+            onToggleArchive={() => {}}
           />
         </div>
       )}
@@ -149,18 +156,17 @@ export function ChatPage() {
       <NewConversationModal
         isOpen={isNewChatOpen}
         onClose={() => setIsNewChatOpen(false)}
-        users={users}
-        onStartDirect={(user) => {
-          startConversationWithUser(user);
-          setMobileView('chat');
-        }}
-        onCreateGroup={(name, memberIds) => {
-          createGroupConversation(name, memberIds);
-          setMobileView('chat');
-          addToast({
-            type: 'success',
-            title: `Group "${name}" created`,
-          });
+        onStartDirect={async (user) => {
+          try {
+            await startDirectConversation(user.id);
+            setMobileView('chat');
+          } catch (err) {
+            addToast({
+              type: 'error',
+              title: 'Could not open conversation',
+              description: extractApiError(err),
+            });
+          }
         }}
       />
     </div>

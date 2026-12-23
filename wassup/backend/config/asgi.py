@@ -1,4 +1,4 @@
-"""ASGI config for Wassup supporting HTTP and WebSocket protocols."""
+"""ASGI config for Wassup supporting HTTP and authenticated WebSockets."""
 import os
 
 from channels.routing import ProtocolTypeRouter, URLRouter
@@ -8,11 +8,12 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")
 
 django_asgi_app = get_asgi_application()
 
+from config.middleware import JWTAuthMiddleware  # noqa: E402
 from config.routing import websocket_urlpatterns  # noqa: E402
 
 application = ProtocolTypeRouter(
     {
         "http": django_asgi_app,
-        "websocket": URLRouter(websocket_urlpatterns),
+        "websocket": JWTAuthMiddleware(URLRouter(websocket_urlpatterns)),
     }
 )
