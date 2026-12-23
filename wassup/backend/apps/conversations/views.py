@@ -7,6 +7,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.messaging.models import Message
 from apps.messaging.services import broadcast_message_event, mark_conversation_read
 
 from .models import Conversation, ConversationParticipant
@@ -34,7 +35,12 @@ def _conversation_queryset():
         Prefetch(
             "participants",
             queryset=ConversationParticipant.objects.select_related("user"),
-        )
+        ),
+        Prefetch(
+            "messages",
+            queryset=Message.objects.select_related("sender").order_by("-created_at"),
+            to_attr="prefetched_messages",
+        ),
     )
 
 

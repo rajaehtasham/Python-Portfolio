@@ -35,6 +35,7 @@ class RegisterView(APIView):
     """Register a new user and issue JWT tokens."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -54,6 +55,7 @@ class LoginView(APIView):
     """Authenticate an existing user and issue JWT tokens."""
 
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data, context={"request": request})

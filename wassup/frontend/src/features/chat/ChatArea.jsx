@@ -18,12 +18,15 @@ export function ChatArea({
   isSearchOpen,
   searchQuery,
   isInfoPanelOpen,
+  hasMoreMessages = false,
+  isLoadingMessages = false,
   replyingTo,
   editingMessage,
   onBackMobile,
   onToggleSearch,
   onSearchChange,
   onToggleInfoPanel,
+  onLoadMoreMessages,
   onSendMessage,
   onTypingChange,
   onReply,
@@ -171,6 +174,18 @@ export function ChatArea({
 
       {/* Message stream */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
+        {hasMoreMessages && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onLoadMoreMessages}
+              disabled={isLoadingMessages}
+              className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#182230] border border-[#EAECF0] dark:border-[#1D2939] text-xs font-medium text-[#4361EE] hover:bg-[#F7F8FC] dark:hover:bg-[#1D2939] disabled:opacity-50 cursor-pointer"
+            >
+              {isLoadingMessages ? 'Loading older messages...' : 'Load older messages'}
+            </button>
+          </div>
+        )}
         {filteredMessages.length === 0 ? (
           <div className="h-full flex items-center justify-center">
             <EmptyState

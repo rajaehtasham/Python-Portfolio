@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import App from './App';
@@ -10,7 +10,7 @@ import { chatService } from '@/services/chatService';
 import { notificationService } from '@/services/notificationService';
 import { wsClient } from '@/services/wsClient';
 
-describe('Wassup Phase 6 Full Feature UI', () => {
+describe('Wassup Phase 7 Full Integration & Regression UI', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useAuthStore.setState({
@@ -27,6 +27,9 @@ describe('Wassup Phase 6 Full Feature UI', () => {
       activeConversationId: null,
       isLoadingConversations: false,
       isLoadingMessages: false,
+      isChatSearchOpen: false,
+      chatSearchQuery: '',
+      isInfoPanelOpen: true,
       wsConnected: false,
     });
     useNotificationStore.setState({
@@ -36,6 +39,7 @@ describe('Wassup Phase 6 Full Feature UI', () => {
     });
     vi.spyOn(wsClient, 'connect').mockImplementation(() => {});
     vi.spyOn(wsClient, 'disconnect').mockImplementation(() => {});
+    vi.spyOn(wsClient, 'send').mockReturnValue(false);
     vi.spyOn(chatService, 'markConversationRead').mockResolvedValue({});
     vi.spyOn(chatService, 'getSharedMedia').mockResolvedValue({ images: [], documents: [] });
     vi.spyOn(notificationService, 'listNotifications').mockResolvedValue({
@@ -48,17 +52,7 @@ describe('Wassup Phase 6 Full Feature UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('redirects unauthenticated users from / to /login', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByText('Welcome back')).toBeInTheDocument();
-  });
-
-  it('hydrates authenticated session and loads real conversations, messages, and notifications', async () => {
+  function setupAuthenticatedMocks() {
     window.localStorage.setItem('wassup_access_token', 'test-jwt-token');
     useAuthStore.setState({ isAuthenticated: true, isHydrating: true });
 
@@ -104,8 +98,42 @@ describe('Wassup Phase 6 Full Feature UI', () => {
           status: 'read',
           reactions: [],
         },
+        {
+          id: 'm-2',
+          conversation_id: 'conv-1',
+          sender_id: 'u-me',
+          sender_name: 'Raja Ehtasham',
+          content: 'Deployment check complete',
+          created_at: new Date().toISOString(),
+          status: 'delivered',
+          reactions: [],
+        },
       ],
-      next: null,
+      next: 'http://localhost:8000/api/v1/messaging/conversations/conv-1/messages/?page=2',
+    });
+  }
+
+  it('redirects unauthenticated users from / to /login', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Welcome back')).toBeInTheDocument();
+  });
+
+  it('loads dashboard, supports message search, info panel toggle, and sending messages', async () => {
+    setupAuthenticatedMocks();
+    vi.spyOn(chatService, 'sendMessageRest').mockResolvedValue({
+      id: 'm-3',
+      conversation_id: 'conv-1',
+      sender_id: 'u-me',
+      sender_name: 'Raja Ehtasham',
+      content: 'Verified via REST fallback',
+      created_at: new Date().toISOString(),
+      status: 'sent',
+      reactions: [],
     });
 
     render(
@@ -115,8 +143,27 @@ describe('Wassup Phase 6 Full Feature UI', () => {
     );
 
     expect(await screen.findByText('Conversation Info')).toBeInTheDocument();
-    expect(screen.getAllByText('Sara Khan').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Live API message').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Load older messages')).toBeInTheDocument();
+
+    // Send a message
+    fireEvent.change(screen.getByLabelText('Message input'), {
+      target: { value: 'Verified via REST fallback' },
+    });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Verified via REST fallback').length).toBeGreaterThanOrEqual(2);
+    });
+
+    // Search within conversation
+    fireEvent.click(screen.getByLabelText('Search in conversation'));
+    fireEvent.change(screen.getByPlaceholderText('Search messages in this conversation...'), {
+      target: { value: 'Deployment' },
+    });
+    expect(screen.getByText('1 match')).toBeInTheDocument();
+
+    // Collapse Info panel
+    fireEvent.click(screen.getByLabelText('Close info panel'));
+    expect(screen.queryByText('Conversation Info')).not.toBeInTheDocument();
   });
 
   it('toggles theme between light and dark mode', async () => {

@@ -27,9 +27,11 @@ export function ChatPage() {
     conversations,
     messagesByConv,
     mediaByConv,
+    paginationByConv,
     typingByConv,
     activeConversationId,
     isLoadingConversations,
+    isLoadingMessages,
     activeFilter,
     sidebarSearch,
     chatSearchQuery,
@@ -39,6 +41,7 @@ export function ChatPage() {
     editingMessage,
     wsConnected,
     fetchConversations,
+    fetchMessages,
     selectConversation,
     startDirectConversation,
     createGroupConversation,
@@ -70,6 +73,7 @@ export function ChatPage() {
 
   const rawActiveConv = conversations.find((c) => c.id === activeConversationId);
   const shared = rawActiveConv ? mediaByConv[rawActiveConv.id] : null;
+  const pageInfo = rawActiveConv ? paginationByConv[rawActiveConv.id] : null;
   const activeConversation = rawActiveConv
     ? {
         ...rawActiveConv,
@@ -133,12 +137,19 @@ export function ChatPage() {
           isSearchOpen={isChatSearchOpen}
           searchQuery={chatSearchQuery}
           isInfoPanelOpen={isInfoPanelOpen}
+          hasMoreMessages={Boolean(pageInfo?.hasMore)}
+          isLoadingMessages={isLoadingMessages}
           replyingTo={replyingTo}
           editingMessage={editingMessage}
           onBackMobile={() => setMobileView('list')}
           onToggleSearch={toggleChatSearch}
           onSearchChange={setChatSearchQuery}
           onToggleInfoPanel={toggleInfoPanel}
+          onLoadMoreMessages={() => {
+            if (activeConversation && pageInfo?.hasMore) {
+              fetchMessages(activeConversation.id, (pageInfo.page || 1) + 1);
+            }
+          }}
           onSendMessage={async (text, file) => {
             try {
               await sendMessage(text, file);

@@ -95,8 +95,10 @@ class ConversationSerializer(serializers.ModelSerializer):
         return None
 
     def get_last_message(self, obj):
-        last_msg = getattr(obj, "prefetched_last_message", None)
-        if last_msg is None:
+        prefetched = getattr(obj, "prefetched_messages", None)
+        if prefetched is not None:
+            last_msg = prefetched[0] if prefetched else None
+        else:
             last_msg = obj.messages.order_by("-created_at").select_related("sender").first()
         if not last_msg:
             return None
@@ -115,6 +117,16 @@ class ConversationSerializer(serializers.ModelSerializer):
         membership = self._my_membership(obj)
         if not membership or not request:
             return 0
+        prefetched = getattr(obj, "prefetched_messages", None)
+        if prefetched is not None:
+            last_read = membership.last_read_at
+            return sum(
+                1
+                for m in prefetched
+                if not m.is_deleted
+                and m.sender_id != request.user.id
+                and (last_read is None or m.created_at > last_read)
+            )
         qs = obj.messages.filter(is_deleted=False).exclude(sender_id=request.user.id)
         if membership.last_read_at:
             qs = qs.filter(created_at__gt=membership.last_read_at)
