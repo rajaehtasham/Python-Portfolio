@@ -1,0 +1,143 @@
+import { useState, useEffect, useRef } from 'react';
+import { Paperclip, Smile, Send, X } from 'lucide-react';
+import { useToastStore } from '@/stores/useToastStore';
+
+const EMOJI_CHOICES = ['😀', '🎉', '🔥', '❤️', '👍', '👏', '🚀', '💯', '🤝', '✨', '😅', '🙌'];
+
+export function MessageComposer({
+  onSend,
+  replyingTo,
+  editingMessage,
+  onCancelReplyOrEdit,
+}) {
+  const [text, setText] = useState('');
+  const [showEmojis, setShowEmojis] = useState(false);
+  const fileInputRef = useRef(null);
+  const addToast = useToastStore((s) => s.addToast);
+
+  useEffect(() => {
+    if (editingMessage) {
+      setText(editingMessage.content);
+    }
+  }, [editingMessage]);
+
+  const handleSubmit = (e) => {
+    e?.preventDefault();
+    if (!text.trim()) return;
+    onSend(text);
+    setText('');
+    setShowEmojis(false);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    addToast({
+      type: 'info',
+      title: `Selected "${file.name}"`,
+      description: 'File upload API connects in Phase 6.',
+    });
+    e.target.value = '';
+  };
+
+  return (
+    <div className="border-t border-[#EAECF0] dark:border-[#1D2939] bg-white dark:bg-[#101828] px-3 sm:px-5 py-3 relative">
+      {/* Reply / Edit Banner */}
+      {(replyingTo || editingMessage) && (
+        <div className="mb-2.5 px-3 py-2 rounded-xl bg-[#F7F8FC] dark:bg-[#182230] border-l-2 border-[#4361EE] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-[#4361EE]">
+              {editingMessage
+                ? 'Editing message'
+                : `Replying to ${replyingTo.sender_name}`}
+            </p>
+            <p className="text-xs text-[#667085] dark:text-[#98A2B3] truncate">
+              {(editingMessage || replyingTo).content}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onCancelReplyOrEdit();
+              if (editingMessage) setText('');
+            }}
+            aria-label="Cancel action"
+            className="p-1 text-[#667085] hover:text-[#101828] dark:hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Emoji Popover */}
+      {showEmojis && (
+        <div className="absolute bottom-16 left-4 bg-white dark:bg-[#182230] border border-[#EAECF0] dark:border-[#1D2939] rounded-xl shadow-lg p-2 grid grid-cols-6 gap-1 z-30">
+          {EMOJI_CHOICES.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => setText((prev) => `${prev}${emoji}`)}
+              className="w-8 h-8 rounded-lg hover:bg-[#F7F8FC] dark:hover:bg-[#1D2939] flex items-center justify-center text-base cursor-pointer"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Attach file"
+          title="Attach file"
+          className="p-2.5 rounded-xl text-[#667085] dark:text-[#98A2B3] hover:text-[#101828] dark:hover:text-white hover:bg-[#F7F8FC] dark:hover:bg-[#182230] transition-colors cursor-pointer shrink-0"
+        >
+          <Paperclip className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowEmojis((v) => !v)}
+          aria-label="Insert emoji"
+          title="Emoji picker"
+          className="p-2.5 rounded-xl text-[#667085] dark:text-[#98A2B3] hover:text-[#101828] dark:hover:text-white hover:bg-[#F7F8FC] dark:hover:bg-[#182230] transition-colors cursor-pointer shrink-0"
+        >
+          <Smile className="w-4 h-4" />
+        </button>
+
+        <textarea
+          rows={1}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Write a message..."
+          aria-label="Message input"
+          className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-[#F7F8FC] dark:bg-[#182230] border border-[#EAECF0] dark:border-[#1D2939] text-[#101828] dark:text-white placeholder:text-[#667085] focus:outline-none focus:ring-2 focus:ring-[#4361EE]/30 focus:border-[#4361EE]"
+        />
+
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          aria-label="Send message"
+          className="p-2.5 rounded-xl bg-[#4361EE] hover:bg-[#3651D4] text-white disabled:opacity-45 transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
+        >
+          <Send className="w-4 h-4" />
+        </button>
+      </form>
+    </div>
+  );
+}
