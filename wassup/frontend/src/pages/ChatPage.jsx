@@ -19,6 +19,7 @@ export function ChatPage() {
   const {
     conversations,
     messagesByConv,
+    typingByConv,
     activeConversationId,
     isLoadingConversations,
     activeFilter,
@@ -32,7 +33,11 @@ export function ChatPage() {
     fetchConversations,
     selectConversation,
     startDirectConversation,
+    createGroupConversation,
     sendMessage,
+    sendTyping,
+    updateGroupConversation,
+    removeGroupMember,
     initWebSocketListeners,
     setActiveFilter,
     setSidebarSearch,
@@ -47,14 +52,15 @@ export function ChatPage() {
 
   useEffect(() => {
     fetchConversations();
-    const cleanup = initWebSocketListeners();
+    const cleanup = initWebSocketListeners(authUser?.id);
     return () => cleanup?.();
-  }, [fetchConversations, initWebSocketListeners]);
+  }, [fetchConversations, initWebSocketListeners, authUser?.id]);
 
   const rawActiveConv = conversations.find((c) => c.id === activeConversationId);
   const activeConversation = rawActiveConv
     ? {
         ...rawActiveConv,
+        typing_users: typingByConv[rawActiveConv.id] || [],
         messages: messagesByConv[rawActiveConv.id] || [],
       }
     : null;
@@ -129,6 +135,7 @@ export function ChatPage() {
               });
             }
           }}
+          onTypingChange={sendTyping}
           onReply={setReplyingTo}
           onEdit={setEditingMessage}
           onDelete={() => {}}
@@ -145,10 +152,27 @@ export function ChatPage() {
         <div className="fixed inset-0 z-40 md:static md:z-auto flex justify-end bg-[#101828]/40 md:bg-transparent">
           <InfoPanel
             conversation={activeConversation}
+            currentUserId={authUser?.id}
             onClose={() => setInfoPanelOpen(false)}
             onTogglePin={() => {}}
             onToggleMute={() => {}}
             onToggleArchive={() => {}}
+            onUpdateGroup={async (id, payload) => {
+              try {
+                await updateGroupConversation(id, payload);
+                addToast({ type: 'success', title: 'Group updated' });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Update failed', description: extractApiError(err) });
+              }
+            }}
+            onRemoveMember={async (id, uid) => {
+              try {
+                await removeGroupMember(id, uid);
+                addToast({ type: 'info', title: 'Member updated' });
+              } catch (err) {
+                addToast({ type: 'error', title: 'Action failed', description: extractApiError(err) });
+              }
+            }}
           />
         </div>
       )}
@@ -156,6 +180,7 @@ export function ChatPage() {
       <NewConversationModal
         isOpen={isNewChatOpen}
         onClose={() => setIsNewChatOpen(false)}
+        allowGroup
         onStartDirect={async (user) => {
           try {
             await startDirectConversation(user.id);
@@ -164,6 +189,19 @@ export function ChatPage() {
             addToast({
               type: 'error',
               title: 'Could not open conversation',
+              description: extractApiError(err),
+            });
+          }
+        }}
+        onCreateGroup={async (name, memberIds) => {
+          try {
+            await createGroupConversation(name, memberIds);
+            setMobileView('chat');
+            addToast({ type: 'success', title: `Group "${name}" created` });
+          } catch (err) {
+            addToast({
+              type: 'error',
+              title: 'Could not create group',
               description: extractApiError(err),
             });
           }

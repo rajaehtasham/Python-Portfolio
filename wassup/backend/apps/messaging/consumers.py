@@ -1,4 +1,4 @@
-"""WebSocket consumer for real-time messaging in Wassup."""
+"""WebSocket consumer for real-time messaging, typing, presence, and receipts."""
 import json
 
 from channels.db import database_sync_to_async
@@ -9,7 +9,12 @@ from django.core.serializers.json import DjangoJSONEncoder
 from apps.accounts.services import set_user_presence
 from apps.conversations.models import Conversation, ConversationParticipant
 
-from .services import create_message, serialize_message_payload
+from .services import (
+    create_message,
+    mark_conversation_read,
+    mark_pending_deliveries_for_user,
+    serialize_message_payload,
+)
 
 
 class ChatConsumer(AsyncWebsocketConsumer):
@@ -33,7 +38,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.channel_layer.group_add(group_name, self.channel_name)
             self.joined_conversations.add(conv_id)
 
-        await self._set_presence(True)
+        updated_user = await self._set_presence(True)
+        delivered_convs = await self._mark_pending_deliveries()
         await self.accept()
 
         await self.send_json_event(
@@ -41,15 +47,34 @@ class ChatConsumer(AsyncWebsocketConsumer):
             {"user_id": str(self.user.id), "conversations": conv_ids},
         )
 
+        # Broadcast online presence & pending delivery confirmations
+        await self._broadcast_presence(True, updated_user.last_seen.isoformat())
+        for cid in delivered_convs:
+            await self.channel_layer.group_send(
+                f"conv_{cid}",
+                {
+                    "type": "chat.event",
+                    "event": "message.delivered",
+                    "payload": {
+                        "conversation_id": cid,
+                        "user_id": str(self.user.id),
+                    },
+                },
+            )
+
     async def disconnect(self, close_code):
         if not hasattr(self, "user") or not self.user.is_authenticated:
             return
 
+        updated_user = await self._set_presence(False)
+        await self._broadcast_presence(
+            False,
+            updated_user.last_seen.isoformat() if updated_user.last_seen else None,
+        )
+
         await self.channel_layer.group_discard(self.user_group, self.channel_name)
         for conv_id in self.joined_conversations:
             await self.channel_layer.group_discard(f"conv_{conv_id}", self.channel_name)
-
-        await self._set_presence(False)
 
     async def receive(self, text_data=None, bytes_data=None):
         if not text_data:
@@ -63,12 +88,32 @@ class ChatConsumer(AsyncWebsocketConsumer):
         action = data.get("type")
         if action == "message.send":
             await self._handle_message_send(data)
+        elif action in ("typing.start", "typing.stop"):
+            await self._handle_typing(data.get("conversation_id"), action == "typing.start")
+        elif action == "message.read":
+            await self._handle_mark_read(data.get("conversation_id"))
         elif action == "conversation.join":
             await self._handle_join_conversation(data.get("conversation_id"))
         elif action == "ping":
             await self.send_json_event("pong", {})
         else:
             await self.send_json_event("error", {"detail": f"Unknown event type: {action}"})
+
+    async def _broadcast_presence(self, is_online: bool, last_seen: str | None):
+        payload = {
+            "user_id": str(self.user.id),
+            "is_online": is_online,
+            "last_seen": last_seen,
+        }
+        for conv_id in self.joined_conversations:
+            await self.channel_layer.group_send(
+                f"conv_{conv_id}",
+                {
+                    "type": "chat.event",
+                    "event": "presence.update",
+                    "payload": payload,
+                },
+            )
 
     async def _handle_join_conversation(self, conversation_id):
         if not conversation_id:
@@ -81,6 +126,49 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if conv_str not in self.joined_conversations:
             await self.channel_layer.group_add(f"conv_{conv_str}", self.channel_name)
             self.joined_conversations.add(conv_str)
+
+    async def _handle_typing(self, conversation_id, is_typing: bool):
+        if not conversation_id:
+            return
+        if not await self._is_member(conversation_id):
+            await self.send_json_event("error", {"detail": "Unauthorized conversation."})
+            return
+        await self.channel_layer.group_send(
+            f"conv_{conversation_id}",
+            {
+                "type": "chat.event",
+                "event": "typing.update",
+                "payload": {
+                    "conversation_id": str(conversation_id),
+                    "user_id": str(self.user.id),
+                    "username": self.user.username,
+                    "display_name": self.user.full_display_name,
+                    "is_typing": is_typing,
+                },
+            },
+        )
+
+    async def _handle_mark_read(self, conversation_id):
+        if not conversation_id:
+            return
+        try:
+            read_at = await self._mark_read_db(conversation_id)
+        except Exception as exc:
+            await self.send_json_event("error", {"detail": str(exc)})
+            return
+
+        await self.channel_layer.group_send(
+            f"conv_{conversation_id}",
+            {
+                "type": "chat.event",
+                "event": "message.read_receipt",
+                "payload": {
+                    "conversation_id": str(conversation_id),
+                    "reader_id": str(self.user.id),
+                    "read_at": read_at.isoformat(),
+                },
+            },
+        )
 
     async def _handle_message_send(self, data):
         conversation_id = data.get("conversation_id")
@@ -114,7 +202,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 "payload": payload,
             },
         )
-        # Also notify participants on their personal channels in case they haven't joined conv group yet
         for uid in participant_user_ids:
             if str(uid) != str(self.user.id):
                 await self.channel_layer.group_send(
@@ -154,7 +241,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _set_presence(self, online: bool):
-        set_user_presence(self.user, online)
+        return set_user_presence(self.user, online)
+
+    @database_sync_to_async
+    def _mark_pending_deliveries(self):
+        return mark_pending_deliveries_for_user(self.user)
+
+    @database_sync_to_async
+    def _mark_read_db(self, conversation_id):
+        conversation = Conversation.objects.get(pk=conversation_id)
+        return mark_conversation_read(conversation, self.user)
 
     @database_sync_to_async
     def _persist_message(self, conversation_id, content, reply_to_id=None):

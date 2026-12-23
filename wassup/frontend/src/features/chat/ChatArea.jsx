@@ -25,6 +25,7 @@ export function ChatArea({
   onSearchChange,
   onToggleInfoPanel,
   onSendMessage,
+  onTypingChange,
   onReply,
   onEdit,
   onDelete,
@@ -229,6 +230,7 @@ export function ChatArea({
 
       <MessageComposer
         onSend={onSendMessage}
+        onTypingChange={(isTyping) => onTypingChange?.(conversation.id, isTyping)}
         replyingTo={replyingTo}
         editingMessage={editingMessage}
         onCancelReplyOrEdit={onCancelReplyOrEdit}

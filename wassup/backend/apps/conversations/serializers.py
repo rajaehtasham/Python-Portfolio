@@ -1,7 +1,8 @@
-"""Serializers for conversations and participants."""
+"""Serializers for direct & group conversations and participants."""
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
-from apps.accounts.serializers import UserPublicSerializer
+from apps.accounts.serializers import ALLOWED_AVATAR_FORMATS, UserPublicSerializer
 
 from .models import Conversation, ConversationParticipant
 
@@ -28,6 +29,7 @@ class ConversationSerializer(serializers.ModelSerializer):
     is_muted = serializers.SerializerMethodField()
     is_archived = serializers.SerializerMethodField()
     is_pinned = serializers.SerializerMethodField()
+    my_role = serializers.SerializerMethodField()
 
     class Meta:
         model = Conversation
@@ -40,6 +42,7 @@ class ConversationSerializer(serializers.ModelSerializer):
             "avatar_url",
             "other_user",
             "participants",
+            "my_role",
             "last_message",
             "unread_count",
             "is_muted",
@@ -129,8 +132,68 @@ class ConversationSerializer(serializers.ModelSerializer):
         m = self._my_membership(obj)
         return m.is_pinned if m else False
 
+    def get_my_role(self, obj):
+        m = self._my_membership(obj)
+        return m.role if m else None
+
 
 class DirectConversationCreateSerializer(serializers.Serializer):
     """Input serializer for starting or opening a 1-to-1 chat."""
 
     user_id = serializers.UUIDField()
+
+
+class GroupConversationCreateSerializer(serializers.Serializer):
+    """Input serializer for creating a group conversation."""
+
+    name = serializers.CharField(max_length=120)
+    description = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+    member_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        min_length=1,
+    )
+    avatar = serializers.ImageField(required=False, allow_null=True)
+
+    def validate_avatar(self, value):
+        if value is None:
+            return value
+        try:
+            img = Image.open(value)
+            img.verify()
+            if img.format not in ALLOWED_AVATAR_FORMATS:
+                raise serializers.ValidationError("Group avatar must be JPEG, PNG, WEBP, or GIF.")
+            value.seek(0)
+        except (UnidentifiedImageError, OSError):
+            raise serializers.ValidationError("Uploaded file is not a valid image.")
+        return value
+
+
+class GroupConversationUpdateSerializer(serializers.ModelSerializer):
+    """Allow owner/admin to update group name, description, and avatar."""
+
+    class Meta:
+        model = Conversation
+        fields = ("name", "description", "avatar")
+
+    def validate_avatar(self, value):
+        if value is None:
+            return value
+        try:
+            img = Image.open(value)
+            img.verify()
+            if img.format not in ALLOWED_AVATAR_FORMATS:
+                raise serializers.ValidationError("Group avatar must be JPEG, PNG, WEBP, or GIF.")
+            value.seek(0)
+        except (UnidentifiedImageError, OSError):
+            raise serializers.ValidationError("Uploaded file is not a valid image.")
+        return value
+
+
+class GroupAddMembersSerializer(serializers.Serializer):
+    member_ids = serializers.ListField(child=serializers.UUIDField(), min_length=1)
+
+
+class GroupMemberRoleSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(
+        choices=[ConversationParticipant.Role.ADMIN, ConversationParticipant.Role.MEMBER]
+    )

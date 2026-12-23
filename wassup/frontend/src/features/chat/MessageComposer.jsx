@@ -6,6 +6,7 @@ const EMOJI_CHOICES = ['😀', '🎉', '🔥', '❤️', '👍', '👏', '🚀',
 
 export function MessageComposer({
   onSend,
+  onTypingChange,
   replyingTo,
   editingMessage,
   onCancelReplyOrEdit,
@@ -13,6 +14,8 @@ export function MessageComposer({
   const [text, setText] = useState('');
   const [showEmojis, setShowEmojis] = useState(false);
   const fileInputRef = useRef(null);
+  const typingTimerRef = useRef(null);
+  const isTypingRef = useRef(false);
   const addToast = useToastStore((s) => s.addToast);
 
   useEffect(() => {
@@ -21,9 +24,38 @@ export function MessageComposer({
     }
   }, [editingMessage]);
 
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    };
+  }, []);
+
+  const handleTextChange = (e) => {
+    const value = e.target.value;
+    setText(value);
+
+    if (onTypingChange) {
+      if (value.trim() && !isTypingRef.current) {
+        isTypingRef.current = true;
+        onTypingChange(true);
+      }
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = setTimeout(() => {
+        if (isTypingRef.current) {
+          isTypingRef.current = false;
+          onTypingChange(false);
+        }
+      }, 1500);
+    }
+  };
+
   const handleSubmit = (e) => {
     e?.preventDefault();
     if (!text.trim()) return;
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
+      onTypingChange?.(false);
+    }
     onSend(text);
     setText('');
     setShowEmojis(false);
@@ -49,7 +81,6 @@ export function MessageComposer({
 
   return (
     <div className="border-t border-[#EAECF0] dark:border-[#1D2939] bg-white dark:bg-[#101828] px-3 sm:px-5 py-3 relative">
-      {/* Reply / Edit Banner */}
       {(replyingTo || editingMessage) && (
         <div className="mb-2.5 px-3 py-2 rounded-xl bg-[#F7F8FC] dark:bg-[#182230] border-l-2 border-[#4361EE] flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -76,7 +107,6 @@ export function MessageComposer({
         </div>
       )}
 
-      {/* Emoji Popover */}
       {showEmojis && (
         <div className="absolute bottom-16 left-4 bg-white dark:bg-[#182230] border border-[#EAECF0] dark:border-[#1D2939] rounded-xl shadow-lg p-2 grid grid-cols-6 gap-1 z-30">
           {EMOJI_CHOICES.map((emoji) => (
@@ -122,7 +152,7 @@ export function MessageComposer({
         <textarea
           rows={1}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={handleTextChange}
           onKeyDown={handleKeyDown}
           placeholder="Write a message..."
           aria-label="Message input"

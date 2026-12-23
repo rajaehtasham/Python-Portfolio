@@ -11,6 +11,38 @@ export const chatService = {
     return data;
   },
 
+  async createGroupConversation(payload) {
+    const isFormData = payload instanceof FormData;
+    const { data } = await apiClient.post('/conversations/groups/', payload, {
+      headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+    });
+    return data;
+  },
+
+  async updateConversation(conversationId, payload) {
+    const isFormData = payload instanceof FormData;
+    const { data } = await apiClient.patch(`/conversations/${conversationId}/`, payload, {
+      headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+    });
+    return data;
+  },
+
+  async addGroupMembers(conversationId, memberIds) {
+    const { data } = await apiClient.post(`/conversations/${conversationId}/members/`, {
+      member_ids: memberIds,
+    });
+    return data;
+  },
+
+  async removeGroupMember(conversationId, userId) {
+    await apiClient.delete(`/conversations/${conversationId}/members/${userId}/`);
+  },
+
+  async markConversationRead(conversationId) {
+    const { data } = await apiClient.post(`/conversations/${conversationId}/read/`);
+    return data;
+  },
+
   async getConversation(conversationId) {
     const { data } = await apiClient.get(`/conversations/${conversationId}/`);
     return data;

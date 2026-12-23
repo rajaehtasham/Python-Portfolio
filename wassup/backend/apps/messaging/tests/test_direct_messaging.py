@@ -10,6 +10,14 @@ from config.asgi import application
 User = get_user_model()
 
 
+async def _receive_until_type(comm, expected_type, max_frames=6):
+    for _ in range(max_frames):
+        frame = await comm.receive_json_from()
+        if frame.get("type") == expected_type:
+            return frame
+    raise AssertionError(f"Did not receive frame of type {expected_type}")
+
+
 @pytest.mark.django_db
 class TestDirectMessagingREST:
     def setup_method(self):
@@ -34,7 +42,6 @@ class TestDirectMessagingREST:
         assert create_resp.status_code == 201
         conv_id = create_resp.data["id"]
 
-        # Calling again returns existing conversation (200)
         dup_resp = self.client.post(
             reverse("conversations:direct-create"),
             {"user_id": str(self.bob.id)},
@@ -43,7 +50,6 @@ class TestDirectMessagingREST:
         assert dup_resp.status_code == 200
         assert dup_resp.data["id"] == conv_id
 
-        # Send message via REST
         msg_resp = self.client.post(
             reverse("messaging:conversation-messages", kwargs={"conversation_id": conv_id}),
             {"content": "Hello Bob from Phase 4!"},
@@ -52,7 +58,6 @@ class TestDirectMessagingREST:
         assert msg_resp.status_code == 201
         assert msg_resp.data["content"] == "Hello Bob from Phase 4!"
 
-        # Bob lists messages and sees persisted message
         self.client.force_authenticate(user=self.bob)
         history_resp = self.client.get(
             reverse("messaging:conversation-messages", kwargs={"conversation_id": conv_id})
@@ -61,7 +66,6 @@ class TestDirectMessagingREST:
         assert len(history_resp.data["results"]) == 1
         assert history_resp.data["results"][0]["content"] == "Hello Bob from Phase 4!"
 
-        # Unauthorized outsider Eve cannot read or post messages
         self.client.force_authenticate(user=self.eve)
         eve_conv = self.client.get(
             reverse("conversations:conversation-detail", kwargs={"pk": conv_id})
@@ -88,9 +92,8 @@ async def test_websocket_auth_and_realtime_message_delivery():
     )
     conv, _ = await sync_to_async(get_or_create_direct_conversation)(alice, bob.id)
 
-    # Unauthenticated WS connection is rejected
     unauth_comm = WebsocketCommunicator(application, "/ws/chat/")
-    connected, close_code = await unauth_comm.connect()
+    connected, _ = await unauth_comm.connect()
     assert connected is False
     await unauth_comm.disconnect()
 
@@ -105,12 +108,11 @@ async def test_websocket_auth_and_realtime_message_delivery():
     assert ok_a is True
     assert ok_b is True
 
-    ready_a = await alice_comm.receive_json_from()
-    ready_b = await bob_comm.receive_json_from()
+    ready_a = await _receive_until_type(alice_comm, "connection.ready")
+    ready_b = await _receive_until_type(bob_comm, "connection.ready")
     assert ready_a["type"] == "connection.ready"
     assert ready_b["type"] == "connection.ready"
 
-    # Alice sends a real-time message over WebSocket
     await alice_comm.send_json_to(
         {
             "type": "message.send",
@@ -119,11 +121,9 @@ async def test_websocket_auth_and_realtime_message_delivery():
         }
     )
 
-    msg_a = await alice_comm.receive_json_from()
-    msg_b = await bob_comm.receive_json_from()
-    assert msg_a["type"] == "message.new"
+    msg_a = await _receive_until_type(alice_comm, "message.new")
+    msg_b = await _receive_until_type(bob_comm, "message.new")
     assert msg_a["payload"]["content"] == "Live WebSocket ping!"
-    assert msg_b["type"] == "message.new"
     assert msg_b["payload"]["content"] == "Live WebSocket ping!"
 
     await alice_comm.disconnect()

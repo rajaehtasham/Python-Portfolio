@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { chatService } from '@/services/chatService';
 import { wsClient } from '@/services/wsClient';
 
-function normalizeConversation(conv) {
+export function normalizeConversation(conv) {
   return {
     ...conv,
     name: conv.display_name || conv.name || 'Conversation',
@@ -19,7 +19,7 @@ function normalizeConversation(conv) {
       ...p.user,
       role: p.role,
     })),
-    typing_users: [],
+    typing_users: conv.typing_users || [],
     shared_media: conv.shared_media || [],
     shared_docs: conv.shared_docs || [],
   };
@@ -29,6 +29,7 @@ export const useChatStore = create((set, get) => ({
   conversations: [],
   messagesByConv: {},
   paginationByConv: {},
+  typingByConv: {},
   activeConversationId: null,
   isLoadingConversations: false,
   isLoadingMessages: false,
@@ -73,6 +74,7 @@ export const useChatStore = create((set, get) => ({
 
       if (nextActive) {
         await get().fetchMessages(nextActive, 1);
+        get().markConversationRead(nextActive);
       }
     } catch {
       set({ isLoadingConversations: false });
@@ -92,6 +94,22 @@ export const useChatStore = create((set, get) => ({
     }));
     wsClient.send('conversation.join', { conversation_id: conversationId });
     await get().fetchMessages(conversationId, 1);
+    get().markConversationRead(conversationId);
+  },
+
+  markConversationRead: (conversationId) => {
+    if (!conversationId) return;
+    const sent = wsClient.send('message.read', { conversation_id: conversationId });
+    if (!sent) {
+      chatService.markConversationRead(conversationId).catch(() => {});
+    }
+  },
+
+  sendTyping: (conversationId, isTyping) => {
+    if (!conversationId) return;
+    wsClient.send(isTyping ? 'typing.start' : 'typing.stop', {
+      conversation_id: conversationId,
+    });
   },
 
   fetchMessages: async (conversationId, page = 1) => {
@@ -141,11 +159,60 @@ export const useChatStore = create((set, get) => ({
     return normalized.id;
   },
 
+  createGroupConversation: async (name, memberIds) => {
+    const raw = await chatService.createGroupConversation({ name, member_ids: memberIds });
+    const normalized = normalizeConversation(raw);
+    set((state) => ({
+      conversations: [normalized, ...state.conversations],
+      activeConversationId: normalized.id,
+      activeFilter: 'all',
+    }));
+    wsClient.send('conversation.join', { conversation_id: normalized.id });
+    return normalized.id;
+  },
+
+  updateGroupConversation: async (conversationId, payload) => {
+    const raw = await chatService.updateConversation(conversationId, payload);
+    const normalized = normalizeConversation(raw);
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === conversationId ? { ...c, ...normalized } : c
+      ),
+    }));
+    return normalized;
+  },
+
+  addGroupMembers: async (conversationId, memberIds) => {
+    const raw = await chatService.addGroupMembers(conversationId, memberIds);
+    const normalized = normalizeConversation(raw);
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === conversationId ? { ...c, ...normalized } : c
+      ),
+    }));
+  },
+
+  removeGroupMember: async (conversationId, userId) => {
+    await chatService.removeGroupMember(conversationId, userId);
+    set((state) => ({
+      conversations: state.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        const members = (c.members || []).filter((m) => m.id !== userId);
+        return {
+          ...c,
+          members,
+          handle: `${members.length} members`,
+        };
+      }),
+    }));
+  },
+
   sendMessage: async (content) => {
     const trimmed = content.trim();
     const { activeConversationId, replyingTo } = get();
     if (!trimmed || !activeConversationId) return;
 
+    get().sendTyping(activeConversationId, false);
     const sentViaWs = wsClient.send('message.send', {
       conversation_id: activeConversationId,
       content: trimmed,
@@ -193,6 +260,9 @@ export const useChatStore = create((set, get) => ({
       if (!hasConv) {
         get().fetchConversations();
       }
+      if (isCurrent) {
+        get().markConversationRead(convId);
+      }
 
       return {
         messagesByConv: {
@@ -204,7 +274,7 @@ export const useChatStore = create((set, get) => ({
     });
   },
 
-  initWebSocketListeners: () => {
+  initWebSocketListeners: (currentUserId) => {
     wsClient.connect();
     const unsubs = [
       wsClient.on('ws.open', () => set({ wsConnected: true })),
@@ -214,6 +284,78 @@ export const useChatStore = create((set, get) => ({
         if (payload?.message) {
           get().receiveRealtimeMessage(payload.message);
         }
+      }),
+      wsClient.on('typing.update', (payload) => {
+        if (!payload || payload.user_id === currentUserId) return;
+        const cid = payload.conversation_id;
+        const label = payload.display_name || payload.username;
+        set((state) => {
+          const currentList = state.typingByConv[cid] || [];
+          const nextList = payload.is_typing
+            ? Array.from(new Set([...currentList, label]))
+            : currentList.filter((name) => name !== label);
+          return {
+            typingByConv: { ...state.typingByConv, [cid]: nextList },
+            conversations: state.conversations.map((c) =>
+              c.id === cid ? { ...c, typing_users: nextList } : c
+            ),
+          };
+        });
+      }),
+      wsClient.on('presence.update', (payload) => {
+        if (!payload?.user_id) return;
+        set((state) => ({
+          conversations: state.conversations.map((c) => {
+            const updatedOther =
+              c.other_user?.id === payload.user_id
+                ? { ...c.other_user, is_online: payload.is_online, last_seen: payload.last_seen }
+                : c.other_user;
+            const updatedMembers = (c.members || []).map((m) =>
+              m.id === payload.user_id
+                ? { ...m, is_online: payload.is_online, last_seen: payload.last_seen }
+                : m
+            );
+            return {
+              ...c,
+              other_user: updatedOther,
+              members: updatedMembers,
+              is_online:
+                c.type === 'direct' && updatedOther
+                  ? Boolean(updatedOther.is_online)
+                  : c.is_online,
+              last_seen:
+                c.type === 'direct' && updatedOther
+                  ? updatedOther.last_seen
+                  : c.last_seen,
+            };
+          }),
+        }));
+      }),
+      wsClient.on('message.read_receipt', (payload) => {
+        const cid = payload?.conversation_id;
+        if (!cid || payload.reader_id === currentUserId) return;
+        set((state) => ({
+          messagesByConv: {
+            ...state.messagesByConv,
+            [cid]: (state.messagesByConv[cid] || []).map((m) =>
+              m.sender_id === currentUserId ? { ...m, status: 'read' } : m
+            ),
+          },
+        }));
+      }),
+      wsClient.on('message.delivered', (payload) => {
+        const cid = payload?.conversation_id;
+        if (!cid || payload.user_id === currentUserId) return;
+        set((state) => ({
+          messagesByConv: {
+            ...state.messagesByConv,
+            [cid]: (state.messagesByConv[cid] || []).map((m) =>
+              m.sender_id === currentUserId && m.status === 'sent'
+                ? { ...m, status: 'delivered' }
+                : m
+            ),
+          },
+        }));
       }),
     ];
     return () => {
@@ -227,6 +369,7 @@ export const useChatStore = create((set, get) => ({
       conversations: [],
       messagesByConv: {},
       paginationByConv: {},
+      typingByConv: {},
       activeConversationId: null,
       wsConnected: false,
     });

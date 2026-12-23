@@ -76,7 +76,6 @@ def create_message(
     Conversation.objects.filter(pk=conversation.pk).update(last_message_at=now)
     ConversationParticipant.objects.filter(pk=membership.pk).update(last_read_at=now)
 
-    # Create delivery receipts for other participants
     other_participants = ConversationParticipant.objects.filter(conversation=conversation).exclude(
         user=sender
     )
@@ -94,6 +93,34 @@ def create_message(
     return Message.objects.select_related("sender", "reply_to__sender").prefetch_related(
         "reactions", "receipts"
     ).get(pk=message.pk)
+
+
+@transaction.atomic
+def mark_conversation_read(conversation: Conversation, user):
+    """Mark all messages from other senders in a conversation as read."""
+    membership = verify_conversation_access(user, conversation)
+    now = timezone.now()
+    ConversationParticipant.objects.filter(pk=membership.pk).update(last_read_at=now)
+
+    MessageReceipt.objects.filter(
+        message__conversation=conversation,
+        user=user,
+        read_at__isnull=True,
+    ).update(read_at=now, delivered_at=now)
+    return now
+
+
+def mark_pending_deliveries_for_user(user) -> list[str]:
+    """Mark undelivered receipts for a newly online user and return affected conversation IDs."""
+    now = timezone.now()
+    pending = MessageReceipt.objects.filter(
+        user=user,
+        delivered_at__isnull=True,
+    ).select_related("message")
+    conv_ids = list({str(r.message.conversation_id) for r in pending})
+    if conv_ids:
+        MessageReceipt.objects.filter(user=user, delivered_at__isnull=True).update(delivered_at=now)
+    return conv_ids
 
 
 def serialize_message_payload(message: Message, request=None) -> dict:
