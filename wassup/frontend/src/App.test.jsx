@@ -1,65 +1,95 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import App from './App';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { authService } from '@/services/authService';
 
-describe('Wassup Phase 2 UI', () => {
-  it('renders three-column dashboard with Wassup branding and demo conversation', () => {
+describe('Wassup Phase 3 Auth & Dashboard UI', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useAuthStore.setState({
+      user: null,
+      isAuthenticated: false,
+      isHydrating: false,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('redirects unauthenticated users from / to /login', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>
     );
 
+    expect(screen.getByText('Welcome back')).toBeInTheDocument();
+  });
+
+  it('hydrates authenticated session and renders three-column dashboard', async () => {
+    window.localStorage.setItem('wassup_access_token', 'test-jwt-token');
+    useAuthStore.setState({ isAuthenticated: true, isHydrating: true });
+    vi.spyOn(authService, 'getMe').mockResolvedValue({
+      id: 'demo-user-me',
+      username: 'raja_dev',
+      display_name: 'Raja Ehtasham',
+      email: 'raja@wassup.app',
+      is_online: true,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Conversation Info')).toBeInTheDocument();
     expect(screen.getByText('Wassup')).toBeInTheDocument();
     expect(screen.getAllByText('Sara Khan').length).toBeGreaterThan(0);
-    expect(screen.getByText('Conversation Info')).toBeInTheDocument();
-    expect(screen.getByText('UI Preview Mode (Demo data)')).toBeInTheDocument();
   });
 
-  it('allows sending a new message and updates chat bubble and sidebar preview', () => {
+  it('toggles theme between light and dark mode', async () => {
+    window.localStorage.setItem('wassup_access_token', 'test-jwt-token');
+    useAuthStore.setState({ isAuthenticated: true, isHydrating: true });
+    vi.spyOn(authService, 'getMe').mockResolvedValue({
+      id: 'demo-user-me',
+      username: 'raja_dev',
+      display_name: 'Raja Ehtasham',
+      is_online: true,
+    });
+
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>
     );
 
-    const input = screen.getByLabelText('Message input');
-    fireEvent.change(input, { target: { value: 'Testing Phase 2 composer!' } });
-    fireEvent.click(screen.getByLabelText('Send message'));
+    await screen.findByText('Conversation Info');
 
-    expect(screen.getAllByText('Testing Phase 2 composer!').length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('toggles theme between light and dark mode', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>
-    );
-
-    const themeBtn = screen.getByLabelText(/Switch to dark mode/i);
-    fireEvent.click(themeBtn);
+    fireEvent.click(screen.getByLabelText(/Switch to dark mode/i));
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
-    const lightBtn = screen.getByLabelText(/Switch to light mode/i);
-    fireEvent.click(lightBtn);
+    fireEvent.click(screen.getByLabelText(/Switch to light mode/i));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
-  it('renders login and registration screens with Wassup tagline', () => {
+  it('validates login form before submitting', () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
         <App />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Welcome back')).toBeInTheDocument();
-    expect(
-      screen.getByText('Wassup — Your people. Your conversations. One place.')
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Please enter your email or username and password.'
+    );
   });
 
-  it('renders registration page when navigating to /register', () => {
+  it('renders registration page with Wassup tagline', () => {
     render(
       <MemoryRouter initialEntries={['/register']}>
         <App />

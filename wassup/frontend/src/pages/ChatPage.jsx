@@ -4,18 +4,20 @@ import { Sidebar } from '@/features/sidebar/Sidebar';
 import { NewConversationModal } from '@/features/sidebar/NewConversationModal';
 import { ChatArea } from '@/features/chat/ChatArea';
 import { InfoPanel } from '@/features/info-panel/InfoPanel';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useDemoChatStore } from '@/stores/useDemoChatStore';
 import { useToastStore } from '@/stores/useToastStore';
 
 export function ChatPage() {
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
-  const [mobileView, setMobileView] = useState('chat'); // list | chat
+  const [mobileView, setMobileView] = useState('chat');
   const navigate = useNavigate();
   const addToast = useToastStore((s) => s.addToast);
+  const { user: authUser, logout } = useAuthStore();
 
   const {
     isDemoMode,
-    currentUser,
+    currentUser: demoUser,
     users,
     conversations,
     activeConversationId,
@@ -48,6 +50,7 @@ export function ChatPage() {
     markAllNotificationsRead,
   } = useDemoChatStore();
 
+  const activeUser = authUser || demoUser;
   const activeConversation = conversations.find(
     (c) => c.id === activeConversationId
   );
@@ -57,25 +60,25 @@ export function ChatPage() {
     setMobileView('chat');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logout();
     addToast({
       type: 'info',
       title: 'Signed out',
-      description: 'Redirected to the Wassup sign-in page.',
+      description: 'Your session has ended safely.',
     });
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[#F7F8FC] dark:bg-[#0B1120] text-[#101828] dark:text-white">
-      {/* Left Sidebar: visible on desktop or mobile list view */}
       <div
         className={`${
           mobileView === 'list' ? 'flex w-full' : 'hidden md:flex'
         } h-full shrink-0`}
       >
         <Sidebar
-          currentUser={currentUser}
+          currentUser={activeUser}
           conversations={conversations}
           activeConversationId={activeConversationId}
           activeFilter={activeFilter}
@@ -92,7 +95,6 @@ export function ChatPage() {
         />
       </div>
 
-      {/* Center Chat Area */}
       <div
         className={`${
           mobileView === 'chat' ? 'flex' : 'hidden md:flex'
@@ -100,7 +102,7 @@ export function ChatPage() {
       >
         <ChatArea
           conversation={activeConversation}
-          currentUserId={currentUser.id}
+          currentUserId={activeUser?.id || demoUser.id}
           isSearchOpen={isChatSearchOpen}
           searchQuery={chatSearchQuery}
           isInfoPanelOpen={isInfoPanelOpen}
@@ -123,7 +125,6 @@ export function ChatPage() {
         />
       </div>
 
-      {/* Right Info Panel (collapsible on desktop, overlay drawer on mobile) */}
       {isInfoPanelOpen && activeConversation && (
         <div className="fixed inset-0 z-40 md:static md:z-auto flex justify-end bg-[#101828]/40 md:bg-transparent">
           <InfoPanel

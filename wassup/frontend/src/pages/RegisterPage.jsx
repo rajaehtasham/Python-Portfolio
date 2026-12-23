@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { extractApiError } from '@/services/apiClient';
 
 export function RegisterPage() {
   const [form, setForm] = useState({
@@ -14,17 +16,20 @@ export function RegisterPage() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const register = useAuthStore((s) => s.register);
   const addToast = useToastStore((s) => s.addToast);
+  const navigate = useNavigate();
 
   const handleChange = (field) => (e) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.username.trim() || !form.email.trim() || form.password.length < 8) {
-      setError('Please complete all fields (password must be at least 8 characters).');
+      setError('Please complete all required fields (password must be at least 8 characters).');
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -32,12 +37,26 @@ export function RegisterPage() {
       return;
     }
     setError('');
-    addToast({
-      type: 'info',
-      title: 'UI Preview Mode',
-      description: 'Account registration API connects in Phase 3.',
-    });
-    navigate('/');
+    setIsSubmitting(true);
+    try {
+      await register({
+        display_name: form.displayName.trim(),
+        username: form.username.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        confirm_password: form.confirmPassword,
+      });
+      addToast({
+        type: 'success',
+        title: 'Account created!',
+        description: 'Welcome to Wassup.',
+      });
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(extractApiError(err, 'Unable to create account.'));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -47,7 +66,10 @@ export function RegisterPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {error && (
-          <div className="p-3 rounded-xl bg-[#F04438]/10 border border-[#F04438]/20 text-xs text-[#F04438]">
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-[#F04438]/10 border border-[#F04438]/20 text-xs text-[#F04438]"
+          >
             {error}
           </div>
         )}
@@ -154,10 +176,20 @@ export function RegisterPage() {
 
         <button
           type="submit"
-          className="w-full py-2.5 px-4 rounded-xl bg-[#4361EE] hover:bg-[#3651D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          disabled={isSubmitting}
+          className="w-full py-2.5 px-4 rounded-xl bg-[#4361EE] hover:bg-[#3651D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
         >
-          Create account
-          <ArrowRight className="w-4 h-4" />
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Creating account...
+            </>
+          ) : (
+            <>
+              Create account
+              <ArrowRight className="w-4 h-4" />
+            </>
+          )}
         </button>
       </form>
 

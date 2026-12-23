@@ -1,30 +1,44 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { extractApiError } from '@/services/apiClient';
 
 export function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const navigate = useNavigate();
-  const addToast = useToastStore((s) => s.addToast);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const login = useAuthStore((s) => s.login);
+  const addToast = useToastStore((s) => s.addToast);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from?.pathname || '/';
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Please enter your email and password.');
+    if (!identifier.trim() || !password) {
+      setError('Please enter your email or username and password.');
       return;
     }
     setError('');
-    addToast({
-      type: 'info',
-      title: 'Entering UI Preview',
-      description: 'Live JWT authentication connects in Phase 3.',
-    });
-    navigate('/');
+    setIsSubmitting(true);
+    try {
+      const user = await login(identifier.trim(), password);
+      addToast({
+        type: 'success',
+        title: `Welcome back, ${user.full_display_name || user.username}!`,
+      });
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setError(extractApiError(err, 'Invalid credentials. Please try again.'));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -34,25 +48,28 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="p-3 rounded-xl bg-[#F04438]/10 border border-[#F04438]/20 text-xs text-[#F04438]">
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-[#F04438]/10 border border-[#F04438]/20 text-xs text-[#F04438]"
+          >
             {error}
           </div>
         )}
 
         <div>
           <label
-            htmlFor="login-email"
+            htmlFor="login-identifier"
             className="block text-xs font-medium text-[#101828] dark:text-white mb-1.5"
           >
-            Email address
+            Email or username
           </label>
           <input
-            id="login-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            autoComplete="email"
+            id="login-identifier"
+            type="text"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="you@company.com or @username"
+            autoComplete="username"
             className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-[#F7F8FC] dark:bg-[#182230] border border-[#EAECF0] dark:border-[#1D2939] text-[#101828] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4361EE]/30 focus:border-[#4361EE]"
           />
         </div>
@@ -87,21 +104,21 @@ export function LoginPage() {
 
         <button
           type="submit"
-          className="w-full py-2.5 px-4 rounded-xl bg-[#4361EE] hover:bg-[#3651D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          disabled={isSubmitting}
+          className="w-full py-2.5 px-4 rounded-xl bg-[#4361EE] hover:bg-[#3651D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
         >
-          Sign in
-          <ArrowRight className="w-4 h-4" />
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              Sign in
+              <ArrowRight className="w-4 h-4" />
+            </>
+          )}
         </button>
-
-        <div className="pt-2 text-center">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="text-xs font-medium text-[#4361EE] hover:underline cursor-pointer"
-          >
-            Open Phase 2 UI Preview Dashboard
-          </button>
-        </div>
       </form>
 
       <p className="mt-6 text-center text-xs text-[#667085] dark:text-[#98A2B3]">
