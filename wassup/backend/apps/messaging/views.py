@@ -78,6 +78,7 @@ class MessageDetailView(APIView):
     """Edit or soft-delete an owned message."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = MessageSerializer
 
     def patch(self, request, message_id):
         message = get_object_or_404(Message, pk=message_id)
@@ -98,6 +99,7 @@ class MessageReactionToggleView(APIView):
     """Toggle an emoji reaction on a message."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = MessageSerializer
 
     def post(self, request, message_id):
         message = get_object_or_404(Message, pk=message_id)
@@ -111,6 +113,7 @@ class MessageAttachmentDownloadView(APIView):
     """Securely serve a message attachment only to authorized conversation members."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = None
 
     def get(self, request, message_id):
         message = get_object_or_404(Message, pk=message_id)
@@ -128,6 +131,7 @@ class ConversationSharedMediaView(APIView):
     """Return shared images and documents inside a conversation."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = MessageSerializer
 
     def get(self, request, conversation_id):
         conversation = get_object_or_404(Conversation, pk=conversation_id)

@@ -21,6 +21,7 @@ class UnblockUserView(APIView):
     """Unblock a previously blocked user by their user ID."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = UserBlockSerializer
 
     def delete(self, request, user_id):
         deleted, _ = UserBlock.objects.filter(

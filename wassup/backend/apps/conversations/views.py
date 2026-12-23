@@ -70,6 +70,7 @@ class DirectConversationCreateView(APIView):
     """Get or create a direct 1-to-1 conversation with another user."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = DirectConversationCreateSerializer
 
     def post(self, request):
         serializer = DirectConversationCreateSerializer(data=request.data)
@@ -90,6 +91,7 @@ class GroupConversationCreateView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+    serializer_class = GroupConversationCreateSerializer
 
     def post(self, request):
         serializer = GroupConversationCreateSerializer(data=request.data)
@@ -152,6 +154,7 @@ class GroupMemberAddView(APIView):
     """Add new members to a group conversation."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = GroupAddMembersSerializer
 
     def post(self, request, pk):
         conversation = get_object_or_404(_conversation_queryset(), pk=pk)
@@ -166,6 +169,7 @@ class GroupMemberManageView(APIView):
     """Update a group member's role (owner only) or remove a member."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = GroupMemberRoleSerializer
 
     def patch(self, request, pk, user_id):
         conversation = get_object_or_404(Conversation, pk=pk)
@@ -202,6 +206,7 @@ class ConversationMarkReadView(APIView):
     """Mark all messages in a conversation as read for the requesting user."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ConversationSerializer
 
     def post(self, request, pk):
         conversation = get_object_or_404(Conversation, pk=pk)
@@ -222,6 +227,7 @@ class ConversationPreferencesView(APIView):
     """Update mute, archive, and pin preferences for the requesting participant."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ConversationPreferencesSerializer
 
     def patch(self, request, pk):
         membership = get_object_or_404(

@@ -36,6 +36,7 @@ class RegisterView(APIView):
 
     permission_classes = [permissions.AllowAny]
     throttle_scope = "auth"
+    serializer_class = RegisterSerializer
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -56,6 +57,7 @@ class LoginView(APIView):
 
     permission_classes = [permissions.AllowAny]
     throttle_scope = "auth"
+    serializer_class = LoginSerializer
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data, context={"request": request})
@@ -75,6 +77,7 @@ class LogoutView(APIView):
     """Blacklist refresh token and mark user offline."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = None
 
     def post(self, request):
         refresh_token = request.data.get("refresh")
@@ -96,6 +99,7 @@ class MeView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+    serializer_class = UserMeSerializer
 
     def get(self, request):
         return Response(UserMeSerializer(request.user, context={"request": request}).data)
@@ -116,6 +120,7 @@ class ChangePasswordView(APIView):
     """Allow an authenticated user to change their password."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ChangePasswordSerializer
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})

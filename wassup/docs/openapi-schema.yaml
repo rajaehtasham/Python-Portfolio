@@ -1,0 +1,1738 @@
+openapi: 3.0.3
+info:
+  title: Wassup API
+  version: 1.0.0
+  description: Your people. Your conversations. One place. — Real-time messaging &
+    collaboration platform API.
+paths:
+  /api/v1/accounts/change-password/:
+    post:
+      operationId: api_v1_accounts_change_password_create
+      description: Allow an authenticated user to change their password.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePassword'
+          description: ''
+  /api/v1/accounts/login/:
+    post:
+      operationId: api_v1_accounts_login_create
+      description: Authenticate an existing user and issue JWT tokens.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Login'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Login'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Login'
+          description: ''
+  /api/v1/accounts/logout/:
+    post:
+      operationId: api_v1_accounts_logout_create
+      description: Blacklist refresh token and mark user offline.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/accounts/me/:
+    get:
+      operationId: api_v1_accounts_me_retrieve
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMe'
+          description: ''
+    patch:
+      operationId: api_v1_accounts_me_partial_update
+      description: Retrieve or update the authenticated user's profile.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMe'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMe'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserMe'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMe'
+          description: ''
+  /api/v1/accounts/register/:
+    post:
+      operationId: api_v1_accounts_register_create
+      description: Register a new user and issue JWT tokens.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Register'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+  /api/v1/accounts/token/refresh/:
+    post:
+      operationId: api_v1_accounts_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/accounts/users/:
+    get:
+      operationId: api_v1_accounts_users_list
+      description: Search active Wassup users while respecting block relationships.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserPublicList'
+          description: ''
+  /api/v1/accounts/users/{id}/:
+    get:
+      operationId: api_v1_accounts_users_retrieve
+      description: Retrieve public profile and presence for a specific user.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
+  /api/v1/contacts/blocks/:
+    get:
+      operationId: api_v1_contacts_blocks_list
+      description: List blocked users or block a user.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserBlockList'
+          description: ''
+    post:
+      operationId: api_v1_contacts_blocks_create
+      description: List blocked users or block a user.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserBlock'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserBlock'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserBlock'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserBlock'
+          description: ''
+  /api/v1/contacts/blocks/{user_id}/:
+    delete:
+      operationId: api_v1_contacts_blocks_destroy
+      description: Unblock a previously blocked user by their user ID.
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/conversations/:
+    get:
+      operationId: api_v1_conversations_list
+      description: List all conversations the authenticated user belongs to.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/:
+    get:
+      operationId: api_v1_conversations_retrieve
+      description: Retrieve, update (group admins/owners), or delete a conversation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+    put:
+      operationId: api_v1_conversations_update
+      description: Retrieve, update (group admins/owners), or delete a conversation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupConversationUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GroupConversationUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GroupConversationUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupConversationUpdate'
+          description: ''
+    patch:
+      operationId: api_v1_conversations_partial_update
+      description: Retrieve, update (group admins/owners), or delete a conversation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupConversationUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupConversationUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupConversationUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupConversationUpdate'
+          description: ''
+    delete:
+      operationId: api_v1_conversations_destroy
+      description: Retrieve, update (group admins/owners), or delete a conversation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/conversations/{id}/members/:
+    post:
+      operationId: api_v1_conversations_members_create
+      description: Add new members to a group conversation.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupAddMembers'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GroupAddMembers'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GroupAddMembers'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupAddMembers'
+          description: ''
+  /api/v1/conversations/{id}/members/{user_id}/:
+    patch:
+      operationId: api_v1_conversations_members_partial_update
+      description: Update a group member's role (owner only) or remove a member.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupMemberRole'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupMemberRole'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGroupMemberRole'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMemberRole'
+          description: ''
+    delete:
+      operationId: api_v1_conversations_members_destroy
+      description: Update a group member's role (owner only) or remove a member.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/conversations/{id}/preferences/:
+    patch:
+      operationId: api_v1_conversations_preferences_partial_update
+      description: Update mute, archive, and pin preferences for the requesting participant.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationPreferences'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationPreferences'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationPreferences'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationPreferences'
+          description: ''
+  /api/v1/conversations/{id}/read/:
+    post:
+      operationId: api_v1_conversations_read_create
+      description: Mark all messages in a conversation as read for the requesting
+        user.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Conversation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Conversation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Conversation'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/direct/:
+    post:
+      operationId: api_v1_conversations_direct_create
+      description: Get or create a direct 1-to-1 conversation with another user.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectConversationCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DirectConversationCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectConversationCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectConversationCreate'
+          description: ''
+  /api/v1/conversations/groups/:
+    post:
+      operationId: api_v1_conversations_groups_create
+      description: Create a new group conversation.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupConversationCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GroupConversationCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GroupConversationCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupConversationCreate'
+          description: ''
+  /api/v1/health/:
+    get:
+      operationId: api_v1_health_retrieve
+      description: Verify application and database connectivity.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/messaging/conversations/{conversation_id}/media/:
+    get:
+      operationId: api_v1_messaging_conversations_media_retrieve
+      description: Return shared images and documents inside a conversation.
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/messaging/conversations/{conversation_id}/messages/:
+    get:
+      operationId: api_v1_messaging_conversations_messages_list
+      description: List paginated messages in a conversation or send a new message/attachment.
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMessageList'
+          description: ''
+    post:
+      operationId: api_v1_messaging_conversations_messages_create
+      description: List paginated messages in a conversation or send a new message/attachment.
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Message'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Message'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/messaging/messages/{message_id}/:
+    patch:
+      operationId: api_v1_messaging_messages_partial_update
+      description: Edit or soft-delete an owned message.
+      parameters:
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMessage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMessage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMessage'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+    delete:
+      operationId: api_v1_messaging_messages_destroy
+      description: Edit or soft-delete an owned message.
+      parameters:
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/messaging/messages/{message_id}/attachment/:
+    get:
+      operationId: api_v1_messaging_messages_attachment_retrieve
+      description: Securely serve a message attachment only to authorized conversation
+        members.
+      parameters:
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/messaging/messages/{message_id}/react/:
+    post:
+      operationId: api_v1_messaging_messages_react_create
+      description: Toggle an emoji reaction on a message.
+      parameters:
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Message'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Message'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: api_v1_notifications_list
+      description: List authenticated user's notifications along with unread count.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: api_v1_notifications_read_create
+      description: Mark a single notification as read.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Notification'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Notification'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Notification'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: api_v1_notifications_read_all_create
+      description: Mark all notifications for the current user as read.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Notification'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Notification'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Notification'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /health/:
+    get:
+      operationId: health_retrieve
+      description: Verify application and database connectivity.
+      tags:
+      - health
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+components:
+  schemas:
+    AttachmentTypeEnum:
+      enum:
+      - image
+      - document
+      type: string
+      description: |-
+        * `` - None
+        * `image` - Image
+        * `document` - Document
+    BlankEnum:
+      enum:
+      - ''
+    ChangePassword:
+      type: object
+      description: Validate and update an authenticated user's password.
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        confirm_password:
+          type: string
+          writeOnly: true
+      required:
+      - confirm_password
+      - current_password
+      - new_password
+    Conversation:
+      type: object
+      description: Serialized conversation tailored to the requesting user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/ConversationTypeEnum'
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 300
+        display_name:
+          type: string
+          readOnly: true
+        avatar_url:
+          type: string
+          readOnly: true
+        other_user:
+          type: string
+          readOnly: true
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+          readOnly: true
+        my_role:
+          type: string
+          readOnly: true
+        last_message:
+          type: string
+          readOnly: true
+        unread_count:
+          type: string
+          readOnly: true
+        is_muted:
+          type: string
+          readOnly: true
+        is_archived:
+          type: string
+          readOnly: true
+        is_pinned:
+          type: string
+          readOnly: true
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - avatar_url
+      - created_at
+      - display_name
+      - id
+      - is_archived
+      - is_muted
+      - is_pinned
+      - last_message
+      - my_role
+      - other_user
+      - participants
+      - unread_count
+    ConversationPreferences:
+      type: object
+      description: Update per-user mute, archive, and pin flags for a conversation.
+      properties:
+        is_muted:
+          type: boolean
+        is_archived:
+          type: boolean
+        is_pinned:
+          type: boolean
+    ConversationTypeEnum:
+      enum:
+      - direct
+      - group
+      type: string
+      description: |-
+        * `direct` - Direct
+        * `group` - Group
+    DirectConversationCreate:
+      type: object
+      description: Input serializer for starting or opening a 1-to-1 chat.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+      required:
+      - user_id
+    GroupAddMembers:
+      type: object
+      properties:
+        member_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+      required:
+      - member_ids
+    GroupConversationCreate:
+      type: object
+      description: Input serializer for creating a group conversation.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          default: ''
+          maxLength: 300
+        member_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - member_ids
+      - name
+    GroupConversationUpdate:
+      type: object
+      description: Allow owner/admin to update group name, description, and avatar.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 300
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+    GroupMemberRole:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/GroupMemberRoleRoleEnum'
+      required:
+      - role
+    GroupMemberRoleRoleEnum:
+      enum:
+      - admin
+      - member
+      type: string
+      description: |-
+        * `admin` - admin
+        * `member` - member
+    Login:
+      type: object
+      description: Authenticate a user via email or username.
+      properties:
+        identifier:
+          type: string
+          description: Email address or username
+        password:
+          type: string
+          writeOnly: true
+      required:
+      - identifier
+      - password
+    Message:
+      type: object
+      description: Full serialized message with sender, reply preview, reactions,
+        and delivery status.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conversation_id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender:
+          allOf:
+          - $ref: '#/components/schemas/UserPublic'
+          readOnly: true
+        sender_id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender_name:
+          type: string
+          readOnly: true
+        content:
+          type: string
+        reply_to:
+          type: string
+          format: uuid
+          nullable: true
+        reply_to_detail:
+          allOf:
+          - $ref: '#/components/schemas/ReplyPreview'
+          readOnly: true
+        attachment_url:
+          type: string
+          readOnly: true
+        attachment_name:
+          type: string
+          maxLength: 255
+        attachment_size:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        attachment_type:
+          oneOf:
+          - $ref: '#/components/schemas/AttachmentTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        is_edited:
+          type: boolean
+          readOnly: true
+        is_deleted:
+          type: boolean
+          readOnly: true
+        reactions:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - attachment_url
+      - conversation_id
+      - created_at
+      - id
+      - is_deleted
+      - is_edited
+      - reactions
+      - reply_to_detail
+      - sender
+      - sender_id
+      - sender_name
+      - status
+      - updated_at
+    Notification:
+      type: object
+      description: Serialized notification item.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/NotificationTypeEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        body:
+          type: string
+          readOnly: true
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/UserPublic'
+          readOnly: true
+        conversation_id:
+          type: string
+          format: uuid
+          readOnly: true
+        is_read:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - body
+      - conversation_id
+      - created_at
+      - id
+      - is_read
+      - title
+      - type
+    NotificationTypeEnum:
+      enum:
+      - message
+      - group_invite
+      - mention
+      - system
+      type: string
+      description: |-
+        * `message` - New Message
+        * `group_invite` - Group Invitation
+        * `mention` - Mention
+        * `system` - System
+    PaginatedMessageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    PaginatedUserBlockList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserBlock'
+    PaginatedUserPublicList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPublic'
+    Participant:
+      type: object
+      description: Public participant details inside a conversation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/UserPublic'
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/ParticipantRoleEnum'
+        joined_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - joined_at
+      - user
+    ParticipantRoleEnum:
+      enum:
+      - owner
+      - admin
+      - member
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `admin` - Admin
+        * `member` - Member
+    PatchedConversationPreferences:
+      type: object
+      description: Update per-user mute, archive, and pin flags for a conversation.
+      properties:
+        is_muted:
+          type: boolean
+        is_archived:
+          type: boolean
+        is_pinned:
+          type: boolean
+    PatchedGroupConversationUpdate:
+      type: object
+      description: Allow owner/admin to update group name, description, and avatar.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 300
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+    PatchedGroupMemberRole:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/GroupMemberRoleRoleEnum'
+    PatchedMessage:
+      type: object
+      description: Full serialized message with sender, reply preview, reactions,
+        and delivery status.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conversation_id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender:
+          allOf:
+          - $ref: '#/components/schemas/UserPublic'
+          readOnly: true
+        sender_id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender_name:
+          type: string
+          readOnly: true
+        content:
+          type: string
+        reply_to:
+          type: string
+          format: uuid
+          nullable: true
+        reply_to_detail:
+          allOf:
+          - $ref: '#/components/schemas/ReplyPreview'
+          readOnly: true
+        attachment_url:
+          type: string
+          readOnly: true
+        attachment_name:
+          type: string
+          maxLength: 255
+        attachment_size:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        attachment_type:
+          oneOf:
+          - $ref: '#/components/schemas/AttachmentTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        is_edited:
+          type: boolean
+          readOnly: true
+        is_deleted:
+          type: boolean
+          readOnly: true
+        reactions:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedUserMe:
+      type: object
+      description: Authenticated user's own full profile.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          pattern: ^[a-zA-Z0-9_.-]{3,30}$
+          maxLength: 30
+        display_name:
+          type: string
+          maxLength: 80
+        full_display_name:
+          type: string
+          description: Return display_name if set, otherwise fall back to first/last
+            or username.
+          readOnly: true
+        bio:
+          type: string
+          maxLength: 240
+        avatar_url:
+          type: string
+          readOnly: true
+        is_online:
+          type: boolean
+          readOnly: true
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        theme_preference:
+          $ref: '#/components/schemas/ThemePreferenceEnum'
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+    Register:
+      type: object
+      description: Validate and create a new Wassup user.
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        username:
+          type: string
+          pattern: ^[a-zA-Z0-9_.-]{3,30}$
+          maxLength: 30
+        display_name:
+          type: string
+          maxLength: 80
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        confirm_password:
+          type: string
+          writeOnly: true
+      required:
+      - confirm_password
+      - email
+      - password
+      - username
+    ReplyPreview:
+      type: object
+      description: Compact preview of the message being replied to.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender_id:
+          type: string
+          format: uuid
+          readOnly: true
+        sender_name:
+          type: string
+          readOnly: true
+        content:
+          type: string
+        is_deleted:
+          type: boolean
+      required:
+      - id
+      - sender_id
+      - sender_name
+    ThemePreferenceEnum:
+      enum:
+      - light
+      - dark
+      - system
+      type: string
+      description: |-
+        * `light` - Light
+        * `dark` - Dark
+        * `system` - System
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    UserBlock:
+      type: object
+      description: Display blocked user details.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user_id:
+          type: string
+          format: uuid
+          writeOnly: true
+        blocked_user:
+          allOf:
+          - $ref: '#/components/schemas/UserPublic'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - blocked_user
+      - created_at
+      - id
+      - user_id
+    UserMe:
+      type: object
+      description: Authenticated user's own full profile.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          pattern: ^[a-zA-Z0-9_.-]{3,30}$
+          maxLength: 30
+        display_name:
+          type: string
+          maxLength: 80
+        full_display_name:
+          type: string
+          description: Return display_name if set, otherwise fall back to first/last
+            or username.
+          readOnly: true
+        bio:
+          type: string
+          maxLength: 240
+        avatar_url:
+          type: string
+          readOnly: true
+        is_online:
+          type: boolean
+          readOnly: true
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        theme_preference:
+          $ref: '#/components/schemas/ThemePreferenceEnum'
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - avatar_url
+      - date_joined
+      - email
+      - full_display_name
+      - id
+      - is_online
+      - last_seen
+      - username
+    UserPublic:
+      type: object
+      description: Safe public representation of a Wassup user.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        full_display_name:
+          type: string
+          description: Return display_name if set, otherwise fall back to first/last
+            or username.
+          readOnly: true
+        bio:
+          type: string
+          readOnly: true
+        avatar_url:
+          type: string
+          readOnly: true
+        is_online:
+          type: boolean
+          readOnly: true
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - avatar_url
+      - bio
+      - display_name
+      - full_display_name
+      - id
+      - is_online
+      - last_seen
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

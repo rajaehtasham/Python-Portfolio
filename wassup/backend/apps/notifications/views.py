@@ -31,6 +31,7 @@ class NotificationMarkReadView(APIView):
     """Mark a single notification as read."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = NotificationSerializer
 
     def post(self, request, pk):
         notif = get_object_or_404(Notification, pk=pk, recipient=request.user)
@@ -44,6 +45,7 @@ class NotificationMarkAllReadView(APIView):
     """Mark all notifications for the current user as read."""
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = NotificationSerializer
 
     def post(self, request):
         updated = Notification.objects.filter(
