@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --color-navy: #101828;
+  --color-primary: #4361EE;
+  --color-primary-hover: #3651D4;
+  --color-bg-light: #F7F8FC;
+  --color-muted: #667085;
+  --color-border-light: #EAECF0;
+  --color-success: #12B76A;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+}
