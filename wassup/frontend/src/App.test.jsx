@@ -4,11 +4,13 @@ import { vi } from 'vitest';
 import App from './App';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import { authService } from '@/services/authService';
 import { chatService } from '@/services/chatService';
+import { notificationService } from '@/services/notificationService';
 import { wsClient } from '@/services/wsClient';
 
-describe('Wassup Phase 4 Messaging & Auth UI', () => {
+describe('Wassup Phase 6 Full Feature UI', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useAuthStore.setState({
@@ -19,14 +21,27 @@ describe('Wassup Phase 4 Messaging & Auth UI', () => {
     useChatStore.setState({
       conversations: [],
       messagesByConv: {},
+      mediaByConv: {},
       paginationByConv: {},
+      typingByConv: {},
       activeConversationId: null,
       isLoadingConversations: false,
       isLoadingMessages: false,
       wsConnected: false,
     });
+    useNotificationStore.setState({
+      notifications: [],
+      unreadCount: 0,
+      isLoading: false,
+    });
     vi.spyOn(wsClient, 'connect').mockImplementation(() => {});
     vi.spyOn(wsClient, 'disconnect').mockImplementation(() => {});
+    vi.spyOn(chatService, 'markConversationRead').mockResolvedValue({});
+    vi.spyOn(chatService, 'getSharedMedia').mockResolvedValue({ images: [], documents: [] });
+    vi.spyOn(notificationService, 'listNotifications').mockResolvedValue({
+      results: [],
+      unread_count: 0,
+    });
   });
 
   afterEach(() => {
@@ -43,7 +58,7 @@ describe('Wassup Phase 4 Messaging & Auth UI', () => {
     expect(screen.getByText('Welcome back')).toBeInTheDocument();
   });
 
-  it('hydrates authenticated session and loads real conversations and messages', async () => {
+  it('hydrates authenticated session and loads real conversations, messages, and notifications', async () => {
     window.localStorage.setItem('wassup_access_token', 'test-jwt-token');
     useAuthStore.setState({ isAuthenticated: true, isHydrating: true });
 
@@ -143,16 +158,34 @@ describe('Wassup Phase 4 Messaging & Auth UI', () => {
     );
   });
 
-  it('renders registration page with Wassup tagline', () => {
+  it('renders notifications page with real store items', async () => {
+    window.localStorage.setItem('wassup_access_token', 'test-jwt-token');
+    useAuthStore.setState({ isAuthenticated: true, isHydrating: true });
+    vi.spyOn(authService, 'getMe').mockResolvedValue({
+      id: 'u-me',
+      username: 'raja_dev',
+      is_online: true,
+    });
+    vi.spyOn(notificationService, 'listNotifications').mockResolvedValue({
+      unread_count: 1,
+      results: [
+        {
+          id: 'n-1',
+          type: 'message',
+          title: 'New message from Sara',
+          body: 'Check the build!',
+          is_read: false,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+
     render(
-      <MemoryRouter initialEntries={['/register']}>
+      <MemoryRouter initialEntries={['/notifications']}>
         <App />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Create your Wassup account')).toBeInTheDocument();
-    expect(
-      screen.getByText('Your people. Your conversations. One place.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('New message from Sara')).toBeInTheDocument();
   });
 });

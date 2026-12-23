@@ -27,6 +27,11 @@ export const chatService = {
     return data;
   },
 
+  async updatePreferences(conversationId, prefs) {
+    const { data } = await apiClient.patch(`/conversations/${conversationId}/preferences/`, prefs);
+    return data;
+  },
+
   async addGroupMembers(conversationId, memberIds) {
     const { data } = await apiClient.post(`/conversations/${conversationId}/members/`, {
       member_ids: memberIds,
@@ -56,11 +61,33 @@ export const chatService = {
     return data;
   },
 
+  async getSharedMedia(conversationId) {
+    const { data } = await apiClient.get(`/messaging/conversations/${conversationId}/media/`);
+    return data;
+  },
+
   async sendMessageRest(conversationId, payload) {
+    const isFormData = payload instanceof FormData;
     const { data } = await apiClient.post(
       `/messaging/conversations/${conversationId}/messages/`,
-      payload
+      payload,
+      { headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined }
     );
+    return data;
+  },
+
+  async editMessage(messageId, content) {
+    const { data } = await apiClient.patch(`/messaging/messages/${messageId}/`, { content });
+    return data;
+  },
+
+  async deleteMessage(messageId) {
+    const { data } = await apiClient.delete(`/messaging/messages/${messageId}/`);
+    return data;
+  },
+
+  async toggleReaction(messageId, emoji) {
+    const { data } = await apiClient.post(`/messaging/messages/${messageId}/react/`, { emoji });
     return data;
   },
 };

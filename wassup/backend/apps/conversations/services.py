@@ -5,6 +5,8 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.contacts.services import is_blocked_between
+from apps.notifications.models import Notification
+from apps.notifications.services import create_and_dispatch_notification
 
 from .models import Conversation, ConversationParticipant
 
@@ -102,6 +104,15 @@ def create_group_conversation(
         for member in users
     ]
     ConversationParticipant.objects.bulk_create(participants)
+    for member in users:
+        create_and_dispatch_notification(
+            recipient=member,
+            actor=creator,
+            notif_type=Notification.NotificationType.GROUP_INVITE,
+            title=f"Added to group {conversation.name}",
+            body=f"{creator.full_display_name} added you to {conversation.name}.",
+            conversation=conversation,
+        )
     return conversation
 
 
@@ -144,7 +155,17 @@ def add_group_members(conversation: Conversation, actor, user_ids: list) -> list
         )
         for u in users
     ]
-    return ConversationParticipant.objects.bulk_create(created)
+    result = ConversationParticipant.objects.bulk_create(created)
+    for u in users:
+        create_and_dispatch_notification(
+            recipient=u,
+            actor=actor,
+            notif_type=Notification.NotificationType.GROUP_INVITE,
+            title=f"Added to group {conversation.name}",
+            body=f"{actor.full_display_name} added you to {conversation.name}.",
+            conversation=conversation,
+        )
+    return result
 
 
 def remove_group_member(conversation: Conversation, actor, target_user_id) -> None:

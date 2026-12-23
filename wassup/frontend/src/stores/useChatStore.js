@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { chatService } from '@/services/chatService';
 import { wsClient } from '@/services/wsClient';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 
 export function normalizeConversation(conv) {
   return {
@@ -28,6 +29,7 @@ export function normalizeConversation(conv) {
 export const useChatStore = create((set, get) => ({
   conversations: [],
   messagesByConv: {},
+  mediaByConv: {},
   paginationByConv: {},
   typingByConv: {},
   activeConversationId: null,
@@ -74,6 +76,7 @@ export const useChatStore = create((set, get) => ({
 
       if (nextActive) {
         await get().fetchMessages(nextActive, 1);
+        get().fetchSharedMedia(nextActive);
         get().markConversationRead(nextActive);
       }
     } catch {
@@ -94,7 +97,22 @@ export const useChatStore = create((set, get) => ({
     }));
     wsClient.send('conversation.join', { conversation_id: conversationId });
     await get().fetchMessages(conversationId, 1);
+    get().fetchSharedMedia(conversationId);
     get().markConversationRead(conversationId);
+  },
+
+  fetchSharedMedia: async (conversationId) => {
+    try {
+      const data = await chatService.getSharedMedia(conversationId);
+      set((state) => ({
+        mediaByConv: {
+          ...state.mediaByConv,
+          [conversationId]: data,
+        },
+      }));
+    } catch {
+      // Ignore silent shared media fetch errors
+    }
   },
 
   markConversationRead: (conversationId) => {
@@ -182,6 +200,17 @@ export const useChatStore = create((set, get) => ({
     return normalized;
   },
 
+  updatePreferences: async (conversationId, prefs) => {
+    const raw = await chatService.updatePreferences(conversationId, prefs);
+    const normalized = normalizeConversation(raw);
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === conversationId ? { ...c, ...normalized } : c
+      ),
+    }));
+    return normalized;
+  },
+
   addGroupMembers: async (conversationId, memberIds) => {
     const raw = await chatService.addGroupMembers(conversationId, memberIds);
     const normalized = normalizeConversation(raw);
@@ -207,12 +236,32 @@ export const useChatStore = create((set, get) => ({
     }));
   },
 
-  sendMessage: async (content) => {
-    const trimmed = content.trim();
-    const { activeConversationId, replyingTo } = get();
-    if (!trimmed || !activeConversationId) return;
+  sendMessage: async (content, file = null) => {
+    const trimmed = (content || '').trim();
+    const { activeConversationId, replyingTo, editingMessage } = get();
+    if ((!trimmed && !file) || !activeConversationId) return;
+
+    if (editingMessage) {
+      const updated = await chatService.editMessage(editingMessage.id, trimmed);
+      set({ editingMessage: null });
+      get().upsertRealtimeMessage(updated);
+      return;
+    }
 
     get().sendTyping(activeConversationId, false);
+
+    if (file) {
+      const formData = new FormData();
+      if (trimmed) formData.append('content', trimmed);
+      if (replyingTo?.id) formData.append('reply_to', replyingTo.id);
+      formData.append('attachment', file);
+      set({ replyingTo: null });
+      const msg = await chatService.sendMessageRest(activeConversationId, formData);
+      get().receiveRealtimeMessage(msg);
+      get().fetchSharedMedia(activeConversationId);
+      return;
+    }
+
     const sentViaWs = wsClient.send('message.send', {
       conversation_id: activeConversationId,
       content: trimmed,
@@ -228,6 +277,28 @@ export const useChatStore = create((set, get) => ({
       });
       get().receiveRealtimeMessage(msg);
     }
+  },
+
+  deleteMessage: async (messageId) => {
+    const updated = await chatService.deleteMessage(messageId);
+    get().upsertRealtimeMessage(updated);
+  },
+
+  toggleReaction: async (messageId, emoji) => {
+    const updated = await chatService.toggleReaction(messageId, emoji);
+    get().upsertRealtimeMessage(updated);
+  },
+
+  upsertRealtimeMessage: (msg) => {
+    const convId = msg.conversation_id;
+    set((state) => ({
+      messagesByConv: {
+        ...state.messagesByConv,
+        [convId]: (state.messagesByConv[convId] || []).map((m) =>
+          m.id === msg.id ? msg : m
+        ),
+      },
+    }));
   },
 
   receiveRealtimeMessage: (msg) => {
@@ -248,7 +319,7 @@ export const useChatStore = create((set, get) => ({
                 id: msg.id,
                 sender_id: msg.sender_id,
                 sender_name: msg.sender_name,
-                content: msg.content,
+                content: msg.is_deleted ? 'Message deleted' : msg.content || `Sent ${msg.attachment_name}`,
                 created_at: msg.created_at,
               },
               last_message_at: msg.created_at,
@@ -262,6 +333,9 @@ export const useChatStore = create((set, get) => ({
       }
       if (isCurrent) {
         get().markConversationRead(convId);
+        if (msg.attachment_type) {
+          get().fetchSharedMedia(convId);
+        }
       }
 
       return {
@@ -280,6 +354,14 @@ export const useChatStore = create((set, get) => ({
       wsClient.on('ws.open', () => set({ wsConnected: true })),
       wsClient.on('ws.close', () => set({ wsConnected: false })),
       wsClient.on('message.new', (payload) => get().receiveRealtimeMessage(payload)),
+      wsClient.on('message.updated', (payload) => get().upsertRealtimeMessage(payload)),
+      wsClient.on('message.deleted', (payload) => get().upsertRealtimeMessage(payload)),
+      wsClient.on('message.reaction', (payload) => get().upsertRealtimeMessage(payload)),
+      wsClient.on('notification.new', (payload) => {
+        if (payload) {
+          useNotificationStore.getState().pushRealtimeNotification(payload);
+        }
+      }),
       wsClient.on('conversation.updated', (payload) => {
         if (payload?.message) {
           get().receiveRealtimeMessage(payload.message);
@@ -368,6 +450,7 @@ export const useChatStore = create((set, get) => ({
     set({
       conversations: [],
       messagesByConv: {},
+      mediaByConv: {},
       paginationByConv: {},
       typingByConv: {},
       activeConversationId: null,

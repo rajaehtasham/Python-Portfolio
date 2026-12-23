@@ -6,6 +6,7 @@ import { ChatArea } from '@/features/chat/ChatArea';
 import { InfoPanel } from '@/features/info-panel/InfoPanel';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { extractApiError } from '@/services/apiClient';
 
@@ -15,10 +16,17 @@ export function ChatPage() {
   const navigate = useNavigate();
   const addToast = useToastStore((s) => s.addToast);
   const { user: authUser, logout } = useAuthStore();
+  const {
+    notifications,
+    fetchNotifications,
+    markRead: markNotificationRead,
+    markAllRead: markAllNotificationsRead,
+  } = useNotificationStore();
 
   const {
     conversations,
     messagesByConv,
+    mediaByConv,
     typingByConv,
     activeConversationId,
     isLoadingConversations,
@@ -34,10 +42,13 @@ export function ChatPage() {
     selectConversation,
     startDirectConversation,
     createGroupConversation,
-    sendMessage,
-    sendTyping,
     updateGroupConversation,
+    updatePreferences,
     removeGroupMember,
+    sendMessage,
+    deleteMessage,
+    toggleReaction,
+    sendTyping,
     initWebSocketListeners,
     setActiveFilter,
     setSidebarSearch,
@@ -52,16 +63,20 @@ export function ChatPage() {
 
   useEffect(() => {
     fetchConversations();
+    fetchNotifications();
     const cleanup = initWebSocketListeners(authUser?.id);
     return () => cleanup?.();
-  }, [fetchConversations, initWebSocketListeners, authUser?.id]);
+  }, [fetchConversations, fetchNotifications, initWebSocketListeners, authUser?.id]);
 
   const rawActiveConv = conversations.find((c) => c.id === activeConversationId);
+  const shared = rawActiveConv ? mediaByConv[rawActiveConv.id] : null;
   const activeConversation = rawActiveConv
     ? {
         ...rawActiveConv,
         typing_users: typingByConv[rawActiveConv.id] || [],
         messages: messagesByConv[rawActiveConv.id] || [],
+        shared_media: shared?.images || [],
+        shared_docs: shared?.documents || [],
       }
     : null;
 
@@ -95,13 +110,13 @@ export function ChatPage() {
           activeConversationId={activeConversationId}
           activeFilter={activeFilter}
           searchQuery={sidebarSearch}
-          notifications={[]}
+          notifications={notifications}
           onSelectConversation={handleSelectConversation}
           onFilterChange={setActiveFilter}
           onSearchChange={setSidebarSearch}
           onOpenNewChat={() => setIsNewChatOpen(true)}
-          onMarkNotificationRead={() => {}}
-          onMarkAllNotificationsRead={() => {}}
+          onMarkNotificationRead={markNotificationRead}
+          onMarkAllNotificationsRead={markAllNotificationsRead}
           onLogout={handleLogout}
           wsConnected={wsConnected}
         />
@@ -124,9 +139,9 @@ export function ChatPage() {
           onToggleSearch={toggleChatSearch}
           onSearchChange={setChatSearchQuery}
           onToggleInfoPanel={toggleInfoPanel}
-          onSendMessage={async (text) => {
+          onSendMessage={async (text, file) => {
             try {
-              await sendMessage(text);
+              await sendMessage(text, file);
             } catch (err) {
               addToast({
                 type: 'error',
@@ -138,8 +153,28 @@ export function ChatPage() {
           onTypingChange={sendTyping}
           onReply={setReplyingTo}
           onEdit={setEditingMessage}
-          onDelete={() => {}}
-          onToggleReaction={() => {}}
+          onDelete={async (msgId) => {
+            try {
+              await deleteMessage(msgId);
+            } catch (err) {
+              addToast({
+                type: 'error',
+                title: 'Could not delete message',
+                description: extractApiError(err),
+              });
+            }
+          }}
+          onToggleReaction={async (msgId, emoji) => {
+            try {
+              await toggleReaction(msgId, emoji);
+            } catch (err) {
+              addToast({
+                type: 'error',
+                title: 'Reaction failed',
+                description: extractApiError(err),
+              });
+            }
+          }}
           onCancelReplyOrEdit={() => {
             setReplyingTo(null);
             setEditingMessage(null);
@@ -154,15 +189,25 @@ export function ChatPage() {
             conversation={activeConversation}
             currentUserId={authUser?.id}
             onClose={() => setInfoPanelOpen(false)}
-            onTogglePin={() => {}}
-            onToggleMute={() => {}}
-            onToggleArchive={() => {}}
+            onTogglePin={(id) =>
+              updatePreferences(id, { is_pinned: !activeConversation.is_pinned })
+            }
+            onToggleMute={(id) =>
+              updatePreferences(id, { is_muted: !activeConversation.is_muted })
+            }
+            onToggleArchive={(id) =>
+              updatePreferences(id, { is_archived: !activeConversation.is_archived })
+            }
             onUpdateGroup={async (id, payload) => {
               try {
                 await updateGroupConversation(id, payload);
                 addToast({ type: 'success', title: 'Group updated' });
               } catch (err) {
-                addToast({ type: 'error', title: 'Update failed', description: extractApiError(err) });
+                addToast({
+                  type: 'error',
+                  title: 'Update failed',
+                  description: extractApiError(err),
+                });
               }
             }}
             onRemoveMember={async (id, uid) => {
@@ -170,7 +215,11 @@ export function ChatPage() {
                 await removeGroupMember(id, uid);
                 addToast({ type: 'info', title: 'Member updated' });
               } catch (err) {
-                addToast({ type: 'error', title: 'Action failed', description: extractApiError(err) });
+                addToast({
+                  type: 'error',
+                  title: 'Action failed',
+                  description: extractApiError(err),
+                });
               }
             }}
           />

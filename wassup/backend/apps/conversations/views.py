@@ -12,6 +12,7 @@ from apps.messaging.services import broadcast_message_event, mark_conversation_r
 from .models import Conversation, ConversationParticipant
 from .permissions import IsConversationParticipant
 from .serializers import (
+    ConversationPreferencesSerializer,
     ConversationSerializer,
     DirectConversationCreateSerializer,
     GroupAddMembersSerializer,
@@ -209,3 +210,21 @@ class ConversationMarkReadView(APIView):
             },
         )
         return Response({"conversation_id": str(conversation.id), "read_at": read_at.isoformat()})
+
+
+class ConversationPreferencesView(APIView):
+    """Update mute, archive, and pin preferences for the requesting participant."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, pk):
+        membership = get_object_or_404(
+            ConversationParticipant, conversation_id=pk, user=request.user
+        )
+        serializer = ConversationPreferencesSerializer(
+            membership, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        refreshed = _conversation_queryset().get(pk=pk)
+        return Response(ConversationSerializer(refreshed, context={"request": request}).data)

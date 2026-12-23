@@ -197,3 +197,11 @@ class GroupMemberRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(
         choices=[ConversationParticipant.Role.ADMIN, ConversationParticipant.Role.MEMBER]
     )
+
+
+class ConversationPreferencesSerializer(serializers.ModelSerializer):
+    """Update per-user mute, archive, and pin flags for a conversation."""
+
+    class Meta:
+        model = ConversationParticipant
+        fields = ("is_muted", "is_archived", "is_pinned")

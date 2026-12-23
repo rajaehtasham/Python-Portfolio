@@ -10,6 +10,14 @@ from config.asgi import application
 User = get_user_model()
 
 
+async def _receive_until_type(comm, expected_type, max_frames=8):
+    for _ in range(max_frames):
+        frame = await comm.receive_json_from()
+        if frame.get("type") == expected_type:
+            return frame
+    raise AssertionError(f"Did not receive frame of type {expected_type}")
+
+
 @pytest.mark.django_db
 class TestGroupConversationsAndPermissions:
     def setup_method(self):
@@ -146,18 +154,17 @@ async def test_realtime_typing_presence_and_read_receipts():
     assert typing_b["type"] == "typing.update"
     assert typing_b["payload"]["is_typing"] is True
 
-    # Alice sends message, Bob marks read
+    # Alice sends message, Bob receives notification & message, then marks read
     await alice_comm.send_json_to(
         {"type": "message.send", "conversation_id": str(conv.id), "content": "Did you see this?"}
     )
-    msg_a = await alice_comm.receive_json_from()
-    msg_b = await bob_comm.receive_json_from()
-    assert msg_a["type"] == "message.new"
-    assert msg_b["type"] == "message.new"
+    msg_a = await _receive_until_type(alice_comm, "message.new")
+    msg_b = await _receive_until_type(bob_comm, "message.new")
+    assert msg_a["payload"]["content"] == "Did you see this?"
+    assert msg_b["payload"]["content"] == "Did you see this?"
 
     await bob_comm.send_json_to({"type": "message.read", "conversation_id": str(conv.id)})
-    receipt_a = await alice_comm.receive_json_from()
-    assert receipt_a["type"] == "message.read_receipt"
+    receipt_a = await _receive_until_type(alice_comm, "message.read_receipt")
     assert receipt_a["payload"]["reader_id"] == str(bob.id)
 
     await alice_comm.disconnect()

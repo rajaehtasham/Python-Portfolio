@@ -1,21 +1,27 @@
+import { useEffect } from 'react';
 import { ArrowLeft, Bell, CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/ui/Logo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useDemoChatStore } from '@/stores/useDemoChatStore';
+import { useNotificationStore } from '@/stores/useNotificationStore';
+import { useChatStore } from '@/stores/useChatStore';
 import { formatShortRelative } from '@/utils/dateFormat';
 
 export function NotificationsPage() {
   const navigate = useNavigate();
   const {
     notifications,
-    markNotificationRead,
-    markAllNotificationsRead,
-    setActiveConversation,
-  } = useDemoChatStore();
+    unreadCount,
+    fetchNotifications,
+    markRead,
+    markAllRead,
+  } = useNotificationStore();
+  const selectConversation = useChatStore((s) => s.selectConversation);
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
 
   return (
     <div className="min-h-screen bg-[#F7F8FC] dark:bg-[#0B1120] text-[#101828] dark:text-white">
@@ -47,7 +53,7 @@ export function NotificationsPage() {
           {unreadCount > 0 && (
             <button
               type="button"
-              onClick={markAllNotificationsRead}
+              onClick={markAllRead}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#101828] border border-[#EAECF0] dark:border-[#1D2939] text-xs font-medium text-[#4361EE] hover:bg-[#F7F8FC] dark:hover:bg-[#182230] cursor-pointer"
             >
               <CheckCheck className="w-3.5 h-3.5" />
@@ -68,10 +74,10 @@ export function NotificationsPage() {
               <button
                 key={n.id}
                 type="button"
-                onClick={() => {
-                  markNotificationRead(n.id);
+                onClick={async () => {
+                  await markRead(n.id);
                   if (n.conversation_id) {
-                    setActiveConversation(n.conversation_id);
+                    await selectConversation(n.conversation_id);
                     navigate('/');
                   }
                 }}
